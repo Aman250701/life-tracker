@@ -183,7 +183,7 @@ export function HabitsPage() {
             onChange={(e) => {
               if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonthKey(e.target.value);
             }}
-            className="input-base max-w-[155px] text-xs"
+            className="input-base max-w-[180px] text-xs"
           />
           <button type="button" onClick={openNew} className="btn-primary">
             <Plus className="h-3.5 w-3.5" />

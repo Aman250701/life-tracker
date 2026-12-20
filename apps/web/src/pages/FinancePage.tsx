@@ -398,7 +398,7 @@ export function FinancePage() {
             onChange={(e) => {
               if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonthFilter(e.target.value);
             }}
-            className="input-base max-w-[155px] text-xs"
+            className="input-base max-w-[180px] text-xs"
           />
           <button type="button" onClick={openNewTx} className="btn-primary">
             <Plus className="h-3.5 w-3.5" />
@@ -407,7 +407,7 @@ export function FinancePage() {
         </div>
       </header>
 
-      <div className="segmented-track flex-wrap text-xs">
+      <div className="segmented-track w-fit flex-wrap text-xs">
         {(['overview', 'transactions', 'accounts', 'budgets', 'net-worth'] as Tab[]).map((t) => (
           <button
             key={t}
@@ -761,7 +761,7 @@ export function FinancePage() {
         <section className="card-surface space-y-4 p-5">
           <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-300 uppercase">Net Worth Snapshot</h2>
           <form onSubmit={(e) => void handleSaveNetWorth(e)} className="flex flex-wrap gap-2">
-            <input aria-label="Snapshot month" type="month" value={nwMonth} onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setNwMonth(e.target.value); }} className="input-base max-w-[155px] text-xs" required />
+            <input aria-label="Snapshot month" type="month" value={nwMonth} onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setNwMonth(e.target.value); }} className="input-base max-w-[180px] text-xs" required />
             <input value={nwAssets} onChange={(e) => setNwAssets(e.target.value)} placeholder="Total assets" className="input-base max-w-[160px] text-xs" required />
             <input value={nwLiab} onChange={(e) => setNwLiab(e.target.value)} placeholder="Total liabilities" className="input-base max-w-[160px] text-xs" required />
             <button type="submit" disabled={busy} className="btn-primary">Save snapshot</button>

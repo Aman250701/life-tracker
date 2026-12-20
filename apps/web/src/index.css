@@ -38,10 +38,15 @@
   }
 
   /* Make native date/month calendar icons crisp and obviously clickable on dark surfaces */
+  input[type="date"],
+  input[type="month"] {
+    color-scheme: dark;
+  }
+
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="month"]::-webkit-calendar-picker-indicator {
     cursor: pointer;
-    opacity: 0.72;
+    opacity: 0.85;
     border-radius: 0.25rem;
     padding: 0.125rem;
     transition: opacity 120ms ease, background-color 120ms ease;
