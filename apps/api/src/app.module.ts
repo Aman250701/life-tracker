@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
+import { FinanceModule } from './finance/finance.module';
 import { GoalsModule } from './goals/goals.module';
 import { HabitsModule } from './habits/habits.module';
 import { HealthModule } from './health/health.module';
@@ -28,6 +29,7 @@ import { VaultModule } from './vault/vault.module';
     GoalsModule,
     HabitsModule,
     HealthRecordsModule,
+    FinanceModule,
     SyncModule,
     HealthModule,
   ],

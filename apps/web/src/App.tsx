@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { VaultProvider, useVault } from './context/VaultContext';
 import { AuthPage } from './pages/AuthPage';
+import { FinancePage } from './pages/FinancePage';
 import { GoalsPage } from './pages/GoalsPage';
 import { HabitsPage } from './pages/HabitsPage';
 import { HealthPage } from './pages/HealthPage';
@@ -64,6 +65,7 @@ function AppRoutes() {
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/habits" element={<HabitsPage />} />
         <Route path="/health" element={<HealthPage />} />
+        <Route path="/finance" element={<FinancePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

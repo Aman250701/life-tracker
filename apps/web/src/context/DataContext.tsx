@@ -10,6 +10,11 @@ import {
 } from 'react';
 import {
   SYNCABLE_ENTITIES,
+  financeAccountPayloadSchema,
+  financeBudgetPayloadSchema,
+  financeCategoryPayloadSchema,
+  financeNetWorthPayloadSchema,
+  financeTransactionPayloadSchema,
   goalCheckInPayloadSchema,
   goalPayloadSchema,
   habitLogPayloadSchema,
@@ -20,6 +25,16 @@ import {
   lifeMilestonePayloadSchema,
   type CiphertextEnvelopeV1,
   type DatePrecision,
+  type FinanceAccountPayload,
+  type FinanceAccountRecord,
+  type FinanceBudgetPayload,
+  type FinanceBudgetRecord,
+  type FinanceCategoryPayload,
+  type FinanceCategoryRecord,
+  type FinanceNetWorthPayload,
+  type FinanceNetWorthRecord,
+  type FinanceTransactionPayload,
+  type FinanceTransactionRecord,
   type GoalCheckInPayload,
   type GoalCheckInRecord,
   type GoalGranularity,
@@ -43,12 +58,19 @@ import {
 import { decryptJson, encryptJson, type AadContext } from '@life-tracker/crypto';
 import {
   apiCreateEra,
+  apiCreateFinanceAccount,
+  apiCreateFinanceBudget,
+  apiCreateFinanceCategory,
+  apiCreateFinanceTransaction,
   apiCreateGoal,
   apiCreateGoalCheckIn,
   apiCreateHabit,
   apiCreateHealthRecord,
   apiCreateMilestone,
   apiDeleteEra,
+  apiDeleteFinanceAccount,
+  apiDeleteFinanceBudget,
+  apiDeleteFinanceTransaction,
   apiDeleteGoal,
   apiDeleteHabit,
   apiDeleteHealthRecord,
@@ -56,10 +78,12 @@ import {
   apiDeleteMilestone,
   apiDeltaSync,
   apiUpdateEra,
+  apiUpdateFinanceTransaction,
   apiUpdateGoal,
   apiUpdateHabit,
   apiUpdateHealthRecord,
   apiUpdateMilestone,
+  apiUpsertFinanceNetWorth,
   apiUpsertHabitLog,
   apiUpsertWeeklyJournal,
 } from '../lib/api';
@@ -151,6 +175,22 @@ export interface DecryptedHealthRecord {
   payload: HealthRecordPayload;
 }
 
+export interface DecryptedFinanceAccount {
+  id: string; isArchived: boolean; version: number; keyVersion: number; payload: FinanceAccountPayload;
+}
+export interface DecryptedFinanceCategory {
+  id: string; isArchived: boolean; version: number; keyVersion: number; payload: FinanceCategoryPayload;
+}
+export interface DecryptedFinanceTransaction {
+  id: string; periodKey: string; occurredYear: number; datePrecision: DatePrecision; version: number; keyVersion: number; payload: FinanceTransactionPayload;
+}
+export interface DecryptedFinanceBudget {
+  id: string; periodKey: string; occurredYear: number; version: number; keyVersion: number; payload: FinanceBudgetPayload;
+}
+export interface DecryptedFinanceNetWorth {
+  id: string; periodKey: string; occurredYear: number; version: number; keyVersion: number; payload: FinanceNetWorthPayload;
+}
+
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline';
 
 interface BaseEncryptedRow {
@@ -201,6 +241,11 @@ interface DataContextValue {
   habits: DecryptedHabit[];
   habitLogs: DecryptedHabitLog[];
   healthRecords: DecryptedHealthRecord[];
+  financeAccounts: DecryptedFinanceAccount[];
+  financeCategories: DecryptedFinanceCategory[];
+  financeTransactions: DecryptedFinanceTransaction[];
+  financeBudgets: DecryptedFinanceBudget[];
+  financeNetWorth: DecryptedFinanceNetWorth[];
   syncState: SyncState;
   lastSyncedAt: Date | null;
   syncError: string | null;
@@ -271,6 +316,21 @@ interface DataContextValue {
     payload: HealthRecordPayload;
   }) => Promise<DecryptedHealthRecord>;
   deleteHealthRecord: (record: DecryptedHealthRecord) => Promise<void>;
+  createFinanceAccount: (payload: FinanceAccountPayload) => Promise<void>;
+  deleteFinanceAccount: (account: DecryptedFinanceAccount) => Promise<void>;
+  createFinanceCategory: (payload: FinanceCategoryPayload) => Promise<void>;
+  saveFinanceTransaction: (input: {
+    id?: string;
+    expectedVersion?: number;
+    periodKey: string;
+    occurredYear: number;
+    datePrecision: DatePrecision;
+    payload: FinanceTransactionPayload;
+  }) => Promise<void>;
+  deleteFinanceTransaction: (tx: DecryptedFinanceTransaction) => Promise<void>;
+  createFinanceBudget: (input: { periodKey: string; occurredYear: number; payload: FinanceBudgetPayload }) => Promise<void>;
+  deleteFinanceBudget: (b: DecryptedFinanceBudget) => Promise<void>;
+  upsertFinanceNetWorth: (input: { periodKey: string; existing?: DecryptedFinanceNetWorth | null; payload: FinanceNetWorthPayload }) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -287,6 +347,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [habits, setHabits] = useState<DecryptedHabit[]>([]);
   const [habitLogs, setHabitLogs] = useState<DecryptedHabitLog[]>([]);
   const [healthRecords, setHealthRecords] = useState<DecryptedHealthRecord[]>([]);
+  const [financeAccounts, setFinanceAccounts] = useState<DecryptedFinanceAccount[]>([]);
+  const [financeCategories, setFinanceCategories] = useState<DecryptedFinanceCategory[]>([]);
+  const [financeTransactions, setFinanceTransactions] = useState<DecryptedFinanceTransaction[]>([]);
+  const [financeBudgets, setFinanceBudgets] = useState<DecryptedFinanceBudget[]>([]);
+  const [financeNetWorth, setFinanceNetWorth] = useState<DecryptedFinanceNetWorth[]>([]);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -300,6 +365,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     habits: new Map<string, DecryptedHabit>(),
     habitLogs: new Map<string, DecryptedHabitLog>(),
     health: new Map<string, DecryptedHealthRecord>(),
+    fAccounts: new Map<string, DecryptedFinanceAccount>(),
+    fCategories: new Map<string, DecryptedFinanceCategory>(),
+    fTransactions: new Map<string, DecryptedFinanceTransaction>(),
+    fBudgets: new Map<string, DecryptedFinanceBudget>(),
+    fNetWorth: new Map<string, DecryptedFinanceNetWorth>(),
   });
   const cursorRef = useRef<string>('0');
   const syncingRef = useRef(false);
@@ -344,6 +414,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return db.localeCompare(da);
       }),
     );
+    setFinanceAccounts(Array.from(m.fAccounts.values()));
+    setFinanceCategories(Array.from(m.fCategories.values()));
+    setFinanceTransactions(
+      Array.from(m.fTransactions.values()).sort((a, b) => {
+        const da = a.payload.exactDate ?? a.periodKey;
+        const db = b.payload.exactDate ?? b.periodKey;
+        return db.localeCompare(da);
+      }),
+    );
+    setFinanceBudgets(Array.from(m.fBudgets.values()));
+    setFinanceNetWorth(
+      Array.from(m.fNetWorth.values()).sort((a, b) =>
+        a.periodKey.localeCompare(b.periodKey),
+      ),
+    );
   }, []);
 
   const applyChanges = useCallback(
@@ -384,6 +469,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await applyEncryptedBatch<HealthRecordItem, DecryptedHealthRecord>(
         key, userId, 'health_records', (changes.health_records ?? []) as HealthRecordItem[], m.health,
         ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: healthRecordPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<FinanceAccountRecord, DecryptedFinanceAccount>(
+        key, userId, 'finance_accounts', (changes.finance_accounts ?? []) as FinanceAccountRecord[], m.fAccounts,
+        ({ row, raw }) => ({ id: row.id, isArchived: row.isArchived, version: row.version, keyVersion: row.keyVersion, payload: financeAccountPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<FinanceCategoryRecord, DecryptedFinanceCategory>(
+        key, userId, 'finance_categories', (changes.finance_categories ?? []) as FinanceCategoryRecord[], m.fCategories,
+        ({ row, raw }) => ({ id: row.id, isArchived: row.isArchived, version: row.version, keyVersion: row.keyVersion, payload: financeCategoryPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<FinanceTransactionRecord, DecryptedFinanceTransaction>(
+        key, userId, 'finance_transactions', (changes.finance_transactions ?? []) as FinanceTransactionRecord[], m.fTransactions,
+        ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: financeTransactionPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<FinanceBudgetRecord, DecryptedFinanceBudget>(
+        key, userId, 'finance_budgets', (changes.finance_budgets ?? []) as FinanceBudgetRecord[], m.fBudgets,
+        ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: financeBudgetPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<FinanceNetWorthRecord, DecryptedFinanceNetWorth>(
+        key, userId, 'finance_net_worth_snapshots', (changes.finance_net_worth_snapshots ?? []) as FinanceNetWorthRecord[], m.fNetWorth,
+        ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: financeNetWorthPayloadSchema.parse(raw) }),
       );
     },
     [],
@@ -433,6 +538,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         habits: new Map(),
         habitLogs: new Map(),
         health: new Map(),
+        fAccounts: new Map(),
+        fCategories: new Map(),
+        fTransactions: new Map(),
+        fBudgets: new Map(),
+        fNetWorth: new Map(),
       };
       cursorRef.current = '0';
       flushState();
@@ -685,24 +795,102 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await persistSingle('health_records', tombstone);
   }, [persistSingle]);
 
+  const createFinanceAccount = useCallback(async (rawPayload: FinanceAccountPayload) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = financeAccountPayloadSchema.parse(rawPayload);
+    const id = crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'finance_accounts', id, keyVersion));
+    const saved = await apiCreateFinanceAccount({ id, isArchived: false, keyVersion, encryptedPayload });
+    mapsRef.current.fAccounts.set(id, { id: saved.id, isArchived: saved.isArchived, version: saved.version, keyVersion: saved.keyVersion, payload });
+    await persistSingle('finance_accounts', saved);
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteFinanceAccount = useCallback(async (account: DecryptedFinanceAccount) => {
+    const tombstone = await apiDeleteFinanceAccount(account.id, account.version);
+    mapsRef.current.fAccounts.delete(account.id);
+    await persistSingle('finance_accounts', tombstone);
+  }, [persistSingle]);
+
+  const createFinanceCategory = useCallback(async (rawPayload: FinanceCategoryPayload) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = financeCategoryPayloadSchema.parse(rawPayload);
+    const id = crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'finance_categories', id, keyVersion));
+    const saved = await apiCreateFinanceCategory({ id, isArchived: false, keyVersion, encryptedPayload });
+    mapsRef.current.fCategories.set(id, { id: saved.id, isArchived: saved.isArchived, version: saved.version, keyVersion: saved.keyVersion, payload });
+    await persistSingle('finance_categories', saved);
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const saveFinanceTransaction = useCallback<DataContextValue['saveFinanceTransaction']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = financeTransactionPayloadSchema.parse(input.payload);
+    const id = input.id ?? crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'finance_transactions', id, keyVersion));
+    const saved = input.id && input.expectedVersion
+      ? await apiUpdateFinanceTransaction(id, { periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+      : await apiCreateFinanceTransaction({ id, periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, encryptedPayload });
+    mapsRef.current.fTransactions.set(saved.id, { id: saved.id, periodKey: saved.periodKey, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, version: saved.version, keyVersion: saved.keyVersion, payload });
+    await persistSingle('finance_transactions', saved);
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteFinanceTransaction = useCallback(async (tx: DecryptedFinanceTransaction) => {
+    const tombstone = await apiDeleteFinanceTransaction(tx.id, tx.version);
+    mapsRef.current.fTransactions.delete(tx.id);
+    await persistSingle('finance_transactions', tombstone);
+  }, [persistSingle]);
+
+  const createFinanceBudget = useCallback<DataContextValue['createFinanceBudget']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = financeBudgetPayloadSchema.parse(input.payload);
+    const id = crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'finance_budgets', id, keyVersion));
+    const saved = await apiCreateFinanceBudget({ id, periodKey: input.periodKey, occurredYear: input.occurredYear, keyVersion, encryptedPayload });
+    mapsRef.current.fBudgets.set(saved.id, { id: saved.id, periodKey: saved.periodKey, occurredYear: saved.occurredYear, version: saved.version, keyVersion: saved.keyVersion, payload });
+    await persistSingle('finance_budgets', saved);
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteFinanceBudget = useCallback(async (b: DecryptedFinanceBudget) => {
+    const tombstone = await apiDeleteFinanceBudget(b.id, b.version);
+    mapsRef.current.fBudgets.delete(b.id);
+    await persistSingle('finance_budgets', tombstone);
+  }, [persistSingle]);
+
+  const upsertFinanceNetWorth = useCallback<DataContextValue['upsertFinanceNetWorth']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = financeNetWorthPayloadSchema.parse(input.payload);
+    const id = input.existing?.id ?? crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'finance_net_worth_snapshots', id, keyVersion));
+    const saved = await apiUpsertFinanceNetWorth(input.periodKey, { id, keyVersion, ...(input.existing ? { expectedVersion: input.existing.version } : {}), encryptedPayload });
+    mapsRef.current.fNetWorth.set(saved.id, { id: saved.id, periodKey: saved.periodKey, occurredYear: saved.occurredYear, version: saved.version, keyVersion: saved.keyVersion, payload });
+    await persistSingle('finance_net_worth_snapshots', saved);
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
   const value = useMemo<DataContextValue>(
     () => ({
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
+      financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
       saveGoal, deleteGoal, addGoalCheckIn,
       saveHabit, deleteHabit, setHabitLog,
       saveHealthRecord, deleteHealthRecord,
+      createFinanceAccount, deleteFinanceAccount, createFinanceCategory,
+      saveFinanceTransaction, deleteFinanceTransaction,
+      createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth,
     }),
     [
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
+      financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
       saveGoal, deleteGoal, addGoalCheckIn,
       saveHabit, deleteHabit, setHabitLog,
       saveHealthRecord, deleteHealthRecord,
+      createFinanceAccount, deleteFinanceAccount, createFinanceCategory,
+      saveFinanceTransaction, deleteFinanceTransaction,
+      createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth,
     ],
   );
 

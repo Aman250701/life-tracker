@@ -72,6 +72,11 @@ describe('SyncService', () => {
       habit: { findMany: jest.fn().mockResolvedValueOnce([]) },
       habitLog: { findMany: jest.fn().mockResolvedValueOnce([]) },
       healthRecord: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      financeAccount: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      financeCategory: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      financeTransaction: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      financeBudget: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      financeNetWorthSnapshot: { findMany: jest.fn().mockResolvedValueOnce([]) },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 
@@ -93,6 +98,11 @@ describe('SyncService', () => {
       habit: { findMany: jest.fn() },
       habitLog: { findMany: jest.fn() },
       healthRecord: { findMany: jest.fn() },
+      financeAccount: { findMany: jest.fn() },
+      financeCategory: { findMany: jest.fn() },
+      financeTransaction: { findMany: jest.fn() },
+      financeBudget: { findMany: jest.fn() },
+      financeNetWorthSnapshot: { findMany: jest.fn() },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 

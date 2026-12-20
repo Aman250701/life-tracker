@@ -258,6 +258,11 @@ export const SYNCABLE_ENTITIES = [
   'habits',
   'habit_logs',
   'health_records',
+  'finance_accounts',
+  'finance_categories',
+  'finance_transactions',
+  'finance_budgets',
+  'finance_net_worth_snapshots',
 ] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
 
@@ -477,6 +482,119 @@ export const healthRecordSchema = z.object({
 });
 export type HealthRecordItem = z.infer<typeof healthRecordSchema>;
 
+// ---------------------------------------------------------------------------
+// Milestone M6: Personal Finance Tracking (integer minor units)
+// ---------------------------------------------------------------------------
+
+export const financeAccountTypeSchema = z.enum([
+  'checking',
+  'savings',
+  'credit',
+  'cash',
+  'investment',
+  'loan',
+]);
+export type FinanceAccountType = z.infer<typeof financeAccountTypeSchema>;
+
+export const financeAccountPayloadSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  institution: z.string().trim().max(80).optional(),
+  type: financeAccountTypeSchema,
+  currency: z.string().trim().length(3).toUpperCase(),
+  openingBalanceMinor: z.number().int(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  notes: z.string().max(500).optional(),
+});
+export type FinanceAccountPayload = z.infer<typeof financeAccountPayloadSchema>;
+
+export const financeAccountRecordSchema = z.object({
+  id: z.string().uuid(),
+  isArchived: z.boolean(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type FinanceAccountRecord = z.infer<typeof financeAccountRecordSchema>;
+
+export const financeCategoryKindSchema = z.enum(['income', 'expense', 'transfer']);
+export const financeCategoryPayloadSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  kind: financeCategoryKindSchema,
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+export type FinanceCategoryPayload = z.infer<typeof financeCategoryPayloadSchema>;
+
+export const financeCategoryRecordSchema = financeAccountRecordSchema;
+export type FinanceCategoryRecord = z.infer<typeof financeCategoryRecordSchema>;
+
+export const financeTransactionPayloadSchema = z.object({
+  accountId: z.string().uuid().nullable().optional(),
+  toAccountId: z.string().uuid().nullable().optional(),
+  type: financeCategoryKindSchema,
+  amountMinor: z.number().int().positive(),
+  currency: z.string().trim().length(3).toUpperCase(),
+  categoryId: z.string().uuid().nullable().optional(),
+  merchant: z.string().trim().max(120).optional(),
+  description: z.string().max(500).optional(),
+  exactDate: z.string().regex(PERIOD_KEY_PATTERNS.day).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+});
+export type FinanceTransactionPayload = z.infer<typeof financeTransactionPayloadSchema>;
+
+export const financeTransactionRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodKey: z.string().regex(PERIOD_KEY_PATTERNS.month),
+  occurredYear: z.number().int(),
+  datePrecision: datePrecisionSchema,
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type FinanceTransactionRecord = z.infer<typeof financeTransactionRecordSchema>;
+
+export const financeBudgetPayloadSchema = z.object({
+  categoryId: z.string().uuid().nullable().optional(),
+  label: z.string().trim().min(1).max(80),
+  limitMinor: z.number().int().positive(),
+  currency: z.string().trim().length(3).toUpperCase(),
+  notes: z.string().max(300).optional(),
+});
+export type FinanceBudgetPayload = z.infer<typeof financeBudgetPayloadSchema>;
+
+export const financeBudgetRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodKey: z.string().min(4).max(7),
+  occurredYear: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type FinanceBudgetRecord = z.infer<typeof financeBudgetRecordSchema>;
+
+export const financeNetWorthPayloadSchema = z.object({
+  totalAssetsMinor: z.number().int().min(0),
+  totalLiabilitiesMinor: z.number().int().min(0),
+  netWorthMinor: z.number().int(),
+  currency: z.string().trim().length(3).toUpperCase(),
+  notes: z.string().max(500).optional(),
+});
+export type FinanceNetWorthPayload = z.infer<typeof financeNetWorthPayloadSchema>;
+
+export const financeNetWorthRecordSchema = financeBudgetRecordSchema;
+export type FinanceNetWorthRecord = z.infer<typeof financeNetWorthRecordSchema>;
+
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
@@ -487,6 +605,11 @@ export const syncResponseSchema = z.object({
     habits: z.array(habitRecordSchema).optional(),
     habit_logs: z.array(habitLogRecordSchema).optional(),
     health_records: z.array(healthRecordSchema).optional(),
+    finance_accounts: z.array(financeAccountRecordSchema).optional(),
+    finance_categories: z.array(financeCategoryRecordSchema).optional(),
+    finance_transactions: z.array(financeTransactionRecordSchema).optional(),
+    finance_budgets: z.array(financeBudgetRecordSchema).optional(),
+    finance_net_worth_snapshots: z.array(financeNetWorthRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),
@@ -494,3 +617,4 @@ export const syncResponseSchema = z.object({
 export type SyncResponse = z.infer<typeof syncResponseSchema>;
 
 export * from './life-grid.js';
+export * from './finance.js';

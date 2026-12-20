@@ -1,5 +1,10 @@
 import {
   authSessionResponseSchema,
+  financeAccountRecordSchema,
+  financeBudgetRecordSchema,
+  financeCategoryRecordSchema,
+  financeNetWorthRecordSchema,
+  financeTransactionRecordSchema,
   goalCheckInRecordSchema,
   goalRecordSchema,
   habitLogRecordSchema,
@@ -17,6 +22,11 @@ import {
   type AuthSessionResponse,
   type CiphertextEnvelopeV1,
   type DatePrecision,
+  type FinanceAccountRecord,
+  type FinanceBudgetRecord,
+  type FinanceCategoryRecord,
+  type FinanceNetWorthRecord,
+  type FinanceTransactionRecord,
   type GoalCheckInRecord,
   type GoalGranularity,
   type GoalRecord,
@@ -606,4 +616,36 @@ export async function apiDeleteHealthRecord(
     { method: 'DELETE' },
   );
   return healthRecordSchema.parse(data);
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M6: Personal Finance Tracking
+// ---------------------------------------------------------------------------
+
+export async function apiCreateFinanceAccount(payload: { id: string; isArchived: boolean; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceAccountRecord> {
+  return financeAccountRecordSchema.parse(await requestJson('/finance/accounts', { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteFinanceAccount(id: string, expectedVersion: number): Promise<FinanceAccountRecord> {
+  return financeAccountRecordSchema.parse(await requestJson(`/finance/accounts/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+export async function apiCreateFinanceCategory(payload: { id: string; isArchived: boolean; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceCategoryRecord> {
+  return financeCategoryRecordSchema.parse(await requestJson('/finance/categories', { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiCreateFinanceTransaction(payload: { id: string; periodKey: string; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceTransactionRecord> {
+  return financeTransactionRecordSchema.parse(await requestJson('/finance/transactions', { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiUpdateFinanceTransaction(id: string, payload: { periodKey: string; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; expectedVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceTransactionRecord> {
+  return financeTransactionRecordSchema.parse(await requestJson(`/finance/transactions/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteFinanceTransaction(id: string, expectedVersion: number): Promise<FinanceTransactionRecord> {
+  return financeTransactionRecordSchema.parse(await requestJson(`/finance/transactions/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+export async function apiCreateFinanceBudget(payload: { id: string; periodKey: string; occurredYear: number; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceBudgetRecord> {
+  return financeBudgetRecordSchema.parse(await requestJson('/finance/budgets', { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteFinanceBudget(id: string, expectedVersion: number): Promise<FinanceBudgetRecord> {
+  return financeBudgetRecordSchema.parse(await requestJson(`/finance/budgets/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+export async function apiUpsertFinanceNetWorth(periodKey: string, payload: { id: string; keyVersion: number; expectedVersion?: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceNetWorthRecord> {
+  return financeNetWorthRecordSchema.parse(await requestJson(`/finance/net-worth/${encodeURIComponent(periodKey)}`, { method: 'PUT', body: JSON.stringify(payload) }));
 }

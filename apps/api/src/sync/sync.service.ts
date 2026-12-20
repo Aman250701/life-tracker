@@ -4,6 +4,13 @@ import {
   type SyncResponse,
   type SyncableEntity,
 } from '@life-tracker/contracts';
+import {
+  serializeAccount,
+  serializeBudget,
+  serializeCategory,
+  serializeNetWorth,
+  serializeTransaction,
+} from '../finance/finance.service';
 import { serializeGoal, serializeGoalCheckIn } from '../goals/goals.service';
 import { serializeHabit, serializeHabitLog } from '../habits/habits.service';
 import { serializeHealthRecord } from '../health-records/health-records.service';
@@ -46,62 +53,50 @@ export class SyncService {
       rawHabits,
       rawHabitLogs,
       rawHealth,
+      rawAccounts,
+      rawCategories,
+      rawTransactions,
+      rawBudgets,
+      rawNetWorth,
     ] = await Promise.all([
       fetchTable('life_eras', () =>
-        this.prisma.lifeEra.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.lifeEra.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('life_milestones', () =>
-        this.prisma.lifeMilestone.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.lifeMilestone.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('journal_entries', () =>
-        this.prisma.journalEntry.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.journalEntry.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('goals', () =>
-        this.prisma.goal.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.goal.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('goal_check_ins', () =>
-        this.prisma.goalCheckIn.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.goalCheckIn.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('habits', () =>
-        this.prisma.habit.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.habit.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('habit_logs', () =>
-        this.prisma.habitLog.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.habitLog.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
       fetchTable('health_records', () =>
-        this.prisma.healthRecord.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        }),
+        this.prisma.healthRecord.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('finance_accounts', () =>
+        this.prisma.financeAccount.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('finance_categories', () =>
+        this.prisma.financeCategory.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('finance_transactions', () =>
+        this.prisma.financeTransaction.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('finance_budgets', () =>
+        this.prisma.financeBudget.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('finance_net_worth_snapshots', () =>
+        this.prisma.financeNetWorthSnapshot.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
     ]);
 
@@ -126,6 +121,11 @@ export class SyncService {
     const habits = recordCutoff(rawHabits);
     const habitLogs = recordCutoff(rawHabitLogs);
     const health = recordCutoff(rawHealth);
+    const accounts = recordCutoff(rawAccounts);
+    const categories = recordCutoff(rawCategories);
+    const transactions = recordCutoff(rawTransactions);
+    const budgets = recordCutoff(rawBudgets);
+    const netWorth = recordCutoff(rawNetWorth);
 
     const cutoff = minTruncatedSeq;
     let maxReturned = cursor;
@@ -146,6 +146,11 @@ export class SyncService {
     if (entities.includes('habits')) changes.habits = clamp(habits).map(serializeHabit);
     if (entities.includes('habit_logs')) changes.habit_logs = clamp(habitLogs).map(serializeHabitLog);
     if (entities.includes('health_records')) changes.health_records = clamp(health).map(serializeHealthRecord);
+    if (entities.includes('finance_accounts')) changes.finance_accounts = clamp(accounts).map(serializeAccount);
+    if (entities.includes('finance_categories')) changes.finance_categories = clamp(categories).map(serializeCategory);
+    if (entities.includes('finance_transactions')) changes.finance_transactions = clamp(transactions).map(serializeTransaction);
+    if (entities.includes('finance_budgets')) changes.finance_budgets = clamp(budgets).map(serializeBudget);
+    if (entities.includes('finance_net_worth_snapshots')) changes.finance_net_worth_snapshots = clamp(netWorth).map(serializeNetWorth);
 
     return {
       changes,

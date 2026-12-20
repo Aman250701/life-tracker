@@ -285,7 +285,7 @@ export function TodayPage() {
                 Weekly Journal is live ({currentIsoWeek})
               </p>
               <p className="text-stone-400">
-                Capture this week&apos;s notes or backfill any earlier week across your eras — next up is M6 (Personal Finance).
+                Capture this week&apos;s notes or backfill any earlier week across your eras — next up is M7 (Travel &amp; Maps).
               </p>
             </div>
           </div>
