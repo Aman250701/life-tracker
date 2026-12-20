@@ -1,8 +1,12 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { DataProvider } from './context/DataContext';
 import { VaultProvider, useVault } from './context/VaultContext';
 import { AuthPage } from './pages/AuthPage';
-import { DashboardPage } from './pages/DashboardPage';
+import { LifeGridPage } from './pages/LifeGridPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { TodayPage } from './pages/TodayPage';
 import { VaultSetupPage } from './pages/VaultSetupPage';
 import { VaultUnlockPage } from './pages/VaultUnlockPage';
 
@@ -47,10 +51,14 @@ function AppRoutes() {
   }
 
   return (
-    <Routes>
-      <Route path="/" element={<DashboardPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AppShell>
+      <Routes>
+        <Route path="/" element={<TodayPage />} />
+        <Route path="/life-grid" element={<LifeGridPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AppShell>
   );
 }
 
@@ -59,7 +67,9 @@ export function App() {
     <BrowserRouter>
       <AuthProvider>
         <VaultProvider>
-          <AppRoutes />
+          <DataProvider>
+            <AppRoutes />
+          </DataProvider>
         </VaultProvider>
       </AuthProvider>
     </BrowserRouter>

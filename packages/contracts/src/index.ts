@@ -186,3 +186,80 @@ export interface ApiErrorEnvelope {
     details?: Record<string, unknown>;
   };
 }
+
+// ---------------------------------------------------------------------------
+// Milestone M2: Life Eras, Milestones & Delta Sync
+// ---------------------------------------------------------------------------
+
+export const lifeEraPayloadSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  description: z.string().max(1000).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use #RRGGBB hex color'),
+  startDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, 'Use YYYY, YYYY-MM, or YYYY-MM-DD'),
+  endDate: z
+    .string()
+    .regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, 'Use YYYY, YYYY-MM, or YYYY-MM-DD')
+    .nullable()
+    .optional(),
+  location: z.string().max(120).optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+});
+export type LifeEraPayload = z.infer<typeof lifeEraPayloadSchema>;
+
+export const lifeMilestonePayloadSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().max(2000).optional(),
+  exactDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable().optional(),
+  category: z.string().trim().min(1).max(40),
+  importance: z.number().int().min(1).max(5),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use #RRGGBB hex color'),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+  links: z.array(z.string().max(120)).max(20).optional(),
+});
+export type LifeMilestonePayload = z.infer<typeof lifeMilestonePayloadSchema>;
+
+export const lifeEraRecordSchema = z.object({
+  id: z.string().uuid(),
+  startYear: z.number().int(),
+  endYear: z.number().int().nullable(),
+  datePrecision: datePrecisionSchema,
+  sortOrder: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type LifeEraRecord = z.infer<typeof lifeEraRecordSchema>;
+
+export const lifeMilestoneRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodKey: z.string().min(4).max(16),
+  occurredYear: z.number().int(),
+  datePrecision: datePrecisionSchema,
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type LifeMilestoneRecord = z.infer<typeof lifeMilestoneRecordSchema>;
+
+export const SYNCABLE_ENTITIES = ['life_eras', 'life_milestones'] as const;
+export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
+
+export const syncResponseSchema = z.object({
+  changes: z.object({
+    life_eras: z.array(lifeEraRecordSchema).optional(),
+    life_milestones: z.array(lifeMilestoneRecordSchema).optional(),
+  }),
+  nextCursor: z.string(),
+  hasMore: z.boolean(),
+});
+export type SyncResponse = z.infer<typeof syncResponseSchema>;
+
+export * from './life-grid.js';

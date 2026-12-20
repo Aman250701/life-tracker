@@ -1,20 +1,9 @@
+import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import type { Argon2idParams, CiphertextEnvelopeV1 } from '@life-tracker/contracts';
 import {
-  registerDecorator,
-  type ValidationOptions,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
-import {
-  argon2idParamsSchema,
-  ciphertextEnvelopeV1Schema,
-  type Argon2idParams,
-  type CiphertextEnvelopeV1,
-} from '@life-tracker/contracts';
+  IsArgon2idParams,
+  IsCiphertextEnvelopeV1,
+} from '../../common/validators/ciphertext.validator';
 
 const CLIENT_AUDIT_EVENTS = [
   'RECOVERY_USED',
@@ -24,47 +13,7 @@ const CLIENT_AUDIT_EVENTS = [
 
 export type ClientAuditEventType = (typeof CLIENT_AUDIT_EVENTS)[number];
 
-/**
- * Strictly validates that JSON payload conforms to CiphertextEnvelopeV1 with zero
- * unexpected/plaintext keys.
- */
-export function IsCiphertextEnvelopeV1(validationOptions?: ValidationOptions) {
-  return function (object: object, propertyName: string): void {
-    registerDecorator({
-      name: 'isCiphertextEnvelopeV1',
-      target: object.constructor,
-      propertyName,
-      options: validationOptions,
-      validator: {
-        validate(value: unknown): boolean {
-          return ciphertextEnvelopeV1Schema.safeParse(value).success;
-        },
-        defaultMessage(): string {
-          return `${propertyName} must be a valid v1 ciphertext envelope without plaintext fields`;
-        },
-      },
-    });
-  };
-}
-
-export function IsArgon2idParams(validationOptions?: ValidationOptions) {
-  return function (object: object, propertyName: string): void {
-    registerDecorator({
-      name: 'isArgon2idParams',
-      target: object.constructor,
-      propertyName,
-      options: validationOptions,
-      validator: {
-        validate(value: unknown): boolean {
-          return argon2idParamsSchema.safeParse(value).success;
-        },
-        defaultMessage(): string {
-          return `${propertyName} must contain valid bounded Argon2id parameters`;
-        },
-      },
-    });
-  };
-}
+export { IsCiphertextEnvelopeV1, IsArgon2idParams };
 
 export class VaultSetupDto {
   @IsArgon2idParams()

@@ -1,0 +1,694 @@
+import { memo, useMemo, useState, type FormEvent } from 'react';
+import {
+  Edit3,
+  Flag,
+  Layers,
+  Plus,
+  X,
+} from 'lucide-react';
+import {
+  buildLifeGrid,
+  computeLifeStats,
+  dateRangesOverlap,
+  expandPartialDate,
+  getTodayIsoDate,
+  type GridMode,
+  type LifeGridRow,
+  type LifeWeekCell,
+} from '@life-tracker/contracts';
+import { EraModal } from '../components/EraModal';
+import { MilestoneModal } from '../components/MilestoneModal';
+import { resolvePalette } from '../components/color-palette';
+import {
+  useData,
+  type DecryptedLifeEra,
+  type DecryptedLifeMilestone,
+} from '../context/DataContext';
+import { useVault } from '../context/VaultContext';
+
+type ZoomMode = 'life' | 'decade' | 'year';
+
+interface CellMeta {
+  era: DecryptedLifeEra | null;
+  eras: DecryptedLifeEra[];
+  milestones: DecryptedLifeMilestone[];
+}
+
+function milestoneMatchesCell(
+  milestone: DecryptedLifeMilestone,
+  cell: LifeWeekCell,
+): boolean {
+  if (cell.overlappingIsoWeeks.includes(milestone.periodKey)) return true;
+  if (milestone.payload.exactDate) {
+    const mStart = expandPartialDate(milestone.payload.exactDate, 'start');
+    const mEnd = expandPartialDate(milestone.payload.exactDate, 'end');
+    return dateRangesOverlap(cell.startDate, cell.endDate, mStart, mEnd);
+  }
+  const pStart = expandPartialDate(milestone.periodKey, 'start');
+  const pEnd = expandPartialDate(milestone.periodKey, 'end');
+  return dateRangesOverlap(cell.startDate, cell.endDate, pStart, pEnd);
+}
+
+const GridRowView = memo(function GridRowView({
+  row,
+  maxCols,
+  zoom,
+  cellMetaById,
+  selectedId,
+  onSelect,
+  onHover,
+}: {
+  row: LifeGridRow;
+  maxCols: number;
+  zoom: ZoomMode;
+  cellMetaById: Map<string, CellMeta>;
+  selectedId: string | null;
+  onSelect: (cell: LifeWeekCell) => void;
+  onHover: (cell: LifeWeekCell | null) => void;
+}) {
+  const cellSize =
+    zoom === 'year'
+      ? 'h-8 w-8 rounded-md text-[10px]'
+      : zoom === 'decade'
+        ? 'h-4 w-4 rounded-[3px]'
+        : 'h-[11px] w-[11px] rounded-[2px]';
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="w-12 shrink-0 pr-1 text-right font-mono text-[10px] leading-none text-stone-500">
+        {zoom === 'life' && row.age % 5 !== 0 ? (
+          <span className="opacity-30">{row.label}</span>
+        ) : (
+          <span>{row.label}</span>
+        )}
+      </div>
+      <div
+        className="grid gap-[3px]"
+        style={{ gridTemplateColumns: `repeat(${maxCols}, minmax(0, auto))` }}
+      >
+        {row.cells.map((cell) => {
+          const meta = cellMetaById.get(cell.id);
+          const hasMilestone = (meta?.milestones.length ?? 0) > 0;
+          const eraPalette = meta?.era ? resolvePalette(meta.era.payload.color) : null;
+          const isSelected = selectedId === cell.id;
+
+          let tone = 'bg-stone-900 border-stone-800/80';
+          if (cell.state === 'pre_birth') {
+            tone = 'bg-transparent border-stone-900';
+          } else if (eraPalette) {
+            tone =
+              cell.state === 'future'
+                ? `${eraPalette.cellClass} opacity-45`
+                : eraPalette.cellClass;
+          } else if (cell.state === 'past') {
+            tone = 'bg-stone-700/85 border-stone-600/80';
+          } else if (cell.state === 'current') {
+            tone = 'bg-emerald-400 border-emerald-200';
+          }
+
+          return (
+            <button
+              key={cell.id}
+              type="button"
+              aria-label={`Week ${cell.weekInRow}, ${cell.startDate} to ${cell.endDate}`}
+              onClick={() => onSelect(cell)}
+              onMouseEnter={() => onHover(cell)}
+              className={`relative border transition-transform hover:z-10 hover:scale-125 ${cellSize} ${tone} ${
+                cell.state === 'current'
+                  ? 'ring-2 ring-emerald-300 ring-offset-1 ring-offset-stone-950'
+                  : ''
+              } ${
+                isSelected
+                  ? 'z-10 ring-2 ring-stone-100 ring-offset-1 ring-offset-stone-950'
+                  : ''
+              }`}
+            >
+              {hasMilestone && (
+                <span
+                  className={`absolute inset-0 m-auto rounded-full bg-amber-300 ${
+                    zoom === 'year'
+                      ? 'h-2.5 w-2.5'
+                      : zoom === 'decade'
+                        ? 'h-1.5 w-1.5'
+                        : 'h-[5px] w-[5px]'
+                  }`}
+                />
+              )}
+              {zoom === 'year' && !hasMilestone && (
+                <span className="font-mono text-stone-300/80">{cell.weekInRow}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+});
+
+export function LifeGridPage() {
+  const { profile, updateProfile } = useVault();
+  const { eras, milestones, saveEra, deleteEra, saveMilestone, deleteMilestone } =
+    useData();
+
+  const today = getTodayIsoDate();
+  const [birthDraft, setBirthDraft] = useState('');
+  const [birthError, setBirthError] = useState<string | null>(null);
+  const [savingBirth, setSavingBirth] = useState(false);
+
+  const [modeOverride, setModeOverride] = useState<GridMode | null>(null);
+  const [zoom, setZoom] = useState<ZoomMode>('life');
+  const [focusYear, setFocusYear] = useState<number>(Number(today.slice(0, 4)));
+  const [selectedCell, setSelectedCell] = useState<LifeWeekCell | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<LifeWeekCell | null>(null);
+  const [eraModalState, setEraModalState] = useState<{
+    open: boolean;
+    editing?: DecryptedLifeEra | null;
+    defaultStart?: string;
+  }>({ open: false });
+  const [milestoneModalState, setMilestoneModalState] = useState<{
+    open: boolean;
+    editing?: DecryptedLifeMilestone | null;
+    defaultDate?: string;
+    defaultPeriodKey?: string;
+  }>({ open: false });
+
+  const activeMode: GridMode = modeOverride ?? profile?.gridMode ?? 'birthday_52';
+
+  const grid = useMemo(() => {
+    if (!profile?.birthDate) return null;
+    return buildLifeGrid(profile.birthDate, profile.horizonYears, activeMode, today);
+  }, [profile?.birthDate, profile?.horizonYears, activeMode, today]);
+
+  const stats = useMemo(() => {
+    if (!profile?.birthDate) return null;
+    return computeLifeStats(profile.birthDate, profile.horizonYears, today);
+  }, [profile?.birthDate, profile?.horizonYears, today]);
+
+  const visibleRows = useMemo(() => {
+    if (!grid) return [];
+    if (zoom === 'life') return grid.rows;
+    if (zoom === 'year') {
+      return grid.rows.filter((r) => r.calendarYear === focusYear);
+    }
+    const decadeStart = Math.floor(focusYear / 10) * 10;
+    return grid.rows.filter(
+      (r) => r.calendarYear >= decadeStart && r.calendarYear < decadeStart + 10,
+    );
+  }, [grid, zoom, focusYear]);
+
+  // Pre-compute era + milestone overlay lookup for all visible rows
+  const cellMetaById = useMemo(() => {
+    const map = new Map<string, CellMeta>();
+    if (visibleRows.length === 0) return map;
+
+    const expandedEras = eras.map((era) => ({
+      era,
+      start: expandPartialDate(era.payload.startDate, 'start'),
+      end: era.payload.endDate
+        ? expandPartialDate(era.payload.endDate, 'end')
+        : '2200-12-31',
+    }));
+
+    for (const row of visibleRows) {
+      for (const cell of row.cells) {
+        const overlappingEras = expandedEras
+          .filter((e) => dateRangesOverlap(cell.startDate, cell.endDate, e.start, e.end))
+          .map((e) => e.era);
+        const matchedMilestones = milestones.filter((m) =>
+          milestoneMatchesCell(m, cell),
+        );
+        if (overlappingEras.length > 0 || matchedMilestones.length > 0) {
+          map.set(cell.id, {
+            era: overlappingEras[overlappingEras.length - 1] ?? null,
+            eras: overlappingEras,
+            milestones: matchedMilestones,
+          });
+        }
+      }
+    }
+    return map;
+  }, [visibleRows, eras, milestones]);
+
+  async function handleSaveBirthDate(event: FormEvent) {
+    event.preventDefault();
+    if (!profile) return;
+    setBirthError(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDraft)) {
+      setBirthError('Pick a valid birth date (YYYY-MM-DD).');
+      return;
+    }
+    setSavingBirth(true);
+    try {
+      await updateProfile({ ...profile, birthDate: birthDraft });
+    } catch (err) {
+      setBirthError(err instanceof Error ? err.message : 'Failed to save birth date');
+    } finally {
+      setSavingBirth(false);
+    }
+  }
+
+  if (!profile?.birthDate || !grid || !stats) {
+    return (
+      <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-14">
+        <div className="rounded-2xl border border-stone-800 bg-stone-900/60 p-8">
+          <h1 className="text-xl font-semibold text-stone-50">
+            Set your birth date to draw your Life Grid
+          </h1>
+          <p className="mt-2 text-sm text-stone-400">
+            Your birth date is encrypted client-side in your browser before being stored in NeonDB.
+            Every week from birth through your {profile?.horizonYears ?? 85}-year horizon will be
+            rendered interactively.
+          </p>
+          <form onSubmit={(e) => void handleSaveBirthDate(e)} className="mt-6 flex flex-wrap gap-3">
+            <input
+              type="date"
+              value={birthDraft}
+              onChange={(e) => setBirthDraft(e.target.value)}
+              className="input-base max-w-[220px]"
+              required
+            />
+            <button
+              type="submit"
+              disabled={savingBirth}
+              className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-stone-950 hover:bg-emerald-400 disabled:opacity-60"
+            >
+              {savingBirth ? 'Encrypting…' : 'Create my Life Grid'}
+            </button>
+          </form>
+          {birthError && <p className="mt-2 text-xs text-rose-300">{birthError}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  const activeHover = hoveredCell ?? selectedCell;
+  const activeHoverMeta = activeHover ? cellMetaById.get(activeHover.id) : undefined;
+  const selectedMeta = selectedCell ? cellMetaById.get(selectedCell.id) : undefined;
+  const birthYear = Number(profile.birthDate.slice(0, 4));
+  const maxYear = birthYear + profile.horizonYears - 1;
+
+  return (
+    <div className="relative flex flex-col gap-6 px-4 py-6 md:px-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium tracking-[0.18em] text-emerald-300 uppercase">
+            Birth to {profile.horizonYears}-Year Horizon
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-50">
+            Life in Weeks
+          </h1>
+          <p className="mt-0.5 text-sm tabular-nums text-stone-400">
+            Age {stats.currentAgeYears} ·{' '}
+            <strong className="font-medium text-stone-200">
+              {stats.weeksLived.toLocaleString()}
+            </strong>{' '}
+            lived ·{' '}
+            <strong className="font-medium text-stone-200">
+              {stats.weeksRemaining.toLocaleString()}
+            </strong>{' '}
+            ahead · {stats.percentLived}%
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setEraModalState({ open: true, editing: null })}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-200 hover:border-stone-500"
+          >
+            <Layers className="h-3.5 w-3.5 text-emerald-300" />
+            Add Era
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setMilestoneModalState({
+                open: true,
+                editing: null,
+                defaultDate: today,
+                defaultPeriodKey: stats.currentIsoWeek,
+              })
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-medium text-stone-950 hover:bg-emerald-400"
+          >
+            <Flag className="h-3.5 w-3.5" />
+            Add Milestone
+          </button>
+        </div>
+      </header>
+
+      {/* Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-900/50 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+            {(['life', 'decade', 'year'] as ZoomMode[]).map((z) => (
+              <button
+                key={z}
+                type="button"
+                onClick={() => setZoom(z)}
+                className={`rounded-md px-2.5 py-1 capitalize transition ${
+                  zoom === z
+                    ? 'bg-stone-800 font-medium text-stone-100'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                {z}
+              </button>
+            ))}
+          </div>
+
+          {zoom !== 'life' && (
+            <div className="flex items-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  setFocusYear((y) => Math.max(birthYear, y - (zoom === 'decade' ? 10 : 1)))
+                }
+                className="rounded border border-stone-700 px-2 py-1 text-stone-300 hover:border-stone-500"
+              >
+                ←
+              </button>
+              <span className="min-w-[78px] text-center font-mono text-stone-200">
+                {zoom === 'decade'
+                  ? `${Math.floor(focusYear / 10) * 10}s`
+                  : focusYear}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setFocusYear((y) => Math.min(maxYear, y + (zoom === 'decade' ? 10 : 1)))
+                }
+                className="rounded border border-stone-700 px-2 py-1 text-stone-300 hover:border-stone-500"
+              >
+                →
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setModeOverride('birthday_52')}
+            className={`rounded-md px-2.5 py-1 transition ${
+              activeMode === 'birthday_52'
+                ? 'bg-stone-800 font-medium text-stone-100'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            Birthday 52-wk
+          </button>
+          <button
+            type="button"
+            onClick={() => setModeOverride('iso_calendar')}
+            className={`rounded-md px-2.5 py-1 transition ${
+              activeMode === 'iso_calendar'
+                ? 'bg-stone-800 font-medium text-stone-100'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            ISO Calendar
+          </button>
+        </div>
+      </div>
+
+      {/* User-defined eras legend */}
+      {eras.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {eras.map((era) => {
+            const p = resolvePalette(era.payload.color);
+            return (
+              <button
+                key={era.id}
+                type="button"
+                onClick={() => setEraModalState({ open: true, editing: era })}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs transition hover:brightness-110 ${p.chipClass}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${p.dotClass}`} />
+                <span className="font-medium">{era.payload.title}</span>
+                <span className="font-mono opacity-75">
+                  {era.payload.startDate}–{era.payload.endDate ?? 'Now'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Live hover readout bar */}
+      <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-800/80 bg-stone-900/40 px-3.5 py-1.5 text-xs">
+        {activeHover ? (
+          <div className="flex flex-wrap items-center gap-3 text-stone-300">
+            <span className="font-mono text-emerald-300">
+              {activeHover.startDate} → {activeHover.endDate}
+            </span>
+            <span>
+              Age {activeHover.age} · Wk {activeHover.weekInRow}
+            </span>
+            <span className="font-mono text-stone-400">{activeHover.primaryIsoWeek}</span>
+            {activeHoverMeta?.era && (
+              <span className="text-stone-200">
+                Era: <strong>{activeHoverMeta.era.payload.title}</strong>
+              </span>
+            )}
+            {(activeHoverMeta?.milestones.length ?? 0) > 0 && (
+              <span className="text-amber-300">
+                {activeHoverMeta?.milestones.length} milestone
+                {activeHoverMeta?.milestones.length === 1 ? '' : 's'}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-stone-500">
+            Hover any week to preview · Click a week to open the Inspector drawer.
+          </span>
+        )}
+        <div className="flex items-center gap-3 text-[11px] text-stone-500">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-stone-700" /> Past
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" /> Now
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-300" /> Milestone
+          </span>
+        </div>
+      </div>
+
+      {/* Interactive Grid */}
+      <div
+        className="overflow-x-auto rounded-2xl border border-stone-800 bg-stone-950 p-4"
+        onMouseLeave={() => setHoveredCell(null)}
+      >
+        <div className="inline-flex flex-col gap-[3px]">
+          {visibleRows.map((row) => (
+            <GridRowView
+              key={row.rowIndex}
+              row={row}
+              maxCols={grid.maxCols}
+              zoom={zoom}
+              cellMetaById={cellMetaById}
+              selectedId={selectedCell?.id ?? null}
+              onSelect={(cell) => setSelectedCell(cell)}
+              onHover={(cell) => setHoveredCell(cell)}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Week Inspector Drawer */}
+      {selectedCell && (
+        <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-stone-800 bg-stone-950 shadow-2xl">
+          <div className="flex items-start justify-between border-b border-stone-800 p-5">
+            <div>
+              <p className="font-mono text-xs text-emerald-300">
+                {selectedCell.primaryIsoWeek} · {selectedCell.state.toUpperCase()}
+              </p>
+              <h2 className="mt-1 text-lg font-semibold text-stone-50">
+                {selectedCell.startDate} to {selectedCell.endDate}
+              </h2>
+              <p className="text-xs text-stone-400">
+                Age {selectedCell.age} · Week {selectedCell.weekInRow}
+                {selectedCell.overlappingIsoWeeks.length > 1
+                  ? ` · Overlaps ${selectedCell.overlappingIsoWeeks.join(', ')}`
+                  : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedCell(null)}
+              aria-label="Close inspector"
+              className="rounded-md p-1.5 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-6 overflow-y-auto p-5">
+            {/* Overlapping Eras */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
+                  Eras
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEraModalState({
+                      open: true,
+                      editing: null,
+                      defaultStart: selectedCell.startDate.slice(0, 7),
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:underline"
+                >
+                  <Plus className="h-3.5 w-3.5" /> New era
+                </button>
+              </div>
+              {(selectedMeta?.eras.length ?? 0) === 0 ? (
+                <p className="text-xs text-stone-500">No era covers this week yet.</p>
+              ) : (
+                selectedMeta?.eras.map((era) => {
+                  const p = resolvePalette(era.payload.color);
+                  return (
+                    <div
+                      key={era.id}
+                      className="flex items-start justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/60 p-3"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className={`h-2.5 w-2.5 rounded-full ${p.dotClass}`} />
+                          <span className="text-sm font-medium text-stone-100">
+                            {era.payload.title}
+                          </span>
+                        </div>
+                        <p className="font-mono text-xs text-stone-400">
+                          {era.payload.startDate} → {era.payload.endDate ?? 'Present'}
+                        </p>
+                        {era.payload.description && (
+                          <p className="pt-1 text-xs text-stone-300">
+                            {era.payload.description}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEraModalState({ open: true, editing: era })}
+                        className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </section>
+
+            {/* Milestones */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
+                  Milestones
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMilestoneModalState({
+                      open: true,
+                      editing: null,
+                      defaultDate: selectedCell.startDate,
+                      defaultPeriodKey: selectedCell.primaryIsoWeek,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:underline"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Pin milestone
+                </button>
+              </div>
+              {(selectedMeta?.milestones.length ?? 0) === 0 ? (
+                <p className="text-xs text-stone-500">No milestones pinned here yet.</p>
+              ) : (
+                selectedMeta?.milestones.map((ms) => {
+                  const p = resolvePalette(ms.payload.color);
+                  return (
+                    <div
+                      key={ms.id}
+                      className="flex items-start justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/60 p-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${p.dotClass}`} />
+                          <span className="text-sm font-medium text-stone-100">
+                            {ms.payload.title}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-stone-400">
+                          {ms.payload.category} · Importance {ms.payload.importance}/5 ·{' '}
+                          {ms.payload.exactDate ?? ms.periodKey}
+                        </p>
+                        {ms.payload.description && (
+                          <p className="text-xs text-stone-300">{ms.payload.description}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMilestoneModalState({ open: true, editing: ms })
+                        }
+                        className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </section>
+
+            {/* Journal slot */}
+            <section className="rounded-xl border border-dashed border-stone-800 bg-stone-900/30 p-4">
+              <p className="text-xs font-medium text-stone-300">Weekly Journal (M3)</p>
+              <p className="mt-1 text-xs text-stone-500">
+                Historical journaling, mood/energy tracking, and Markdown notes for{' '}
+                <span className="font-mono text-stone-400">
+                  {selectedCell.primaryIsoWeek}
+                </span>{' '}
+                unlock in Milestone M3.
+              </p>
+            </section>
+          </div>
+        </aside>
+      )}
+
+      {eraModalState.open && (
+        <EraModal
+          initial={eraModalState.editing}
+          defaultStartDate={eraModalState.defaultStart}
+          onClose={() => setEraModalState({ open: false })}
+          onSave={async (input) => {
+            await saveEra(input);
+          }}
+          onDelete={async (era) => {
+            await deleteEra(era);
+          }}
+        />
+      )}
+
+      {milestoneModalState.open && (
+        <MilestoneModal
+          initial={milestoneModalState.editing}
+          defaultDate={milestoneModalState.defaultDate}
+          defaultPeriodKey={milestoneModalState.defaultPeriodKey}
+          onClose={() => setMilestoneModalState({ open: false })}
+          onSave={async (input) => {
+            await saveMilestone(input);
+          }}
+          onDelete={async (milestone) => {
+            await deleteMilestone(milestone);
+          }}
+        />
+      )}
+    </div>
+  );
+}

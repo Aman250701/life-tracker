@@ -1,14 +1,21 @@
 import {
   authSessionResponseSchema,
   healthResponseSchema,
+  lifeEraRecordSchema,
+  lifeMilestoneRecordSchema,
   meResponseSchema,
   refreshResponseSchema,
+  syncResponseSchema,
   vaultEnvelopeResponseSchema,
   type Argon2idParams,
   type AuthSessionResponse,
   type CiphertextEnvelopeV1,
+  type DatePrecision,
   type HealthResponse,
+  type LifeEraRecord,
+  type LifeMilestoneRecord,
   type MeResponse,
+  type SyncResponse,
   type VaultEnvelopeResponse,
 } from '@life-tracker/contracts';
 
@@ -274,4 +281,107 @@ export async function apiRecordAudit(
     method: 'POST',
     body: JSON.stringify({ eventType }),
   });
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M2: Life Eras, Milestones & Delta Sync
+// ---------------------------------------------------------------------------
+
+export async function apiDeltaSync(
+  cursor: string,
+  limit = 500,
+): Promise<SyncResponse> {
+  const params = new URLSearchParams({ cursor, limit: String(limit) });
+  const data = await requestJson(`/sync?${params.toString()}`, { method: 'GET' });
+  return syncResponseSchema.parse(data);
+}
+
+export async function apiCreateEra(payload: {
+  id: string;
+  startYear: number;
+  endYear: number | null;
+  datePrecision: DatePrecision;
+  sortOrder: number;
+  keyVersion: number;
+  encryptedPayload: CiphertextEnvelopeV1;
+}): Promise<LifeEraRecord> {
+  const data = await requestJson('/eras', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return lifeEraRecordSchema.parse(data);
+}
+
+export async function apiUpdateEra(
+  id: string,
+  payload: {
+    startYear: number;
+    endYear: number | null;
+    datePrecision: DatePrecision;
+    sortOrder: number;
+    keyVersion: number;
+    expectedVersion: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<LifeEraRecord> {
+  const data = await requestJson(`/eras/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return lifeEraRecordSchema.parse(data);
+}
+
+export async function apiDeleteEra(
+  id: string,
+  expectedVersion: number,
+): Promise<LifeEraRecord> {
+  const data = await requestJson(
+    `/eras/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE' },
+  );
+  return lifeEraRecordSchema.parse(data);
+}
+
+export async function apiCreateMilestone(payload: {
+  id: string;
+  periodKey: string;
+  occurredYear: number;
+  datePrecision: DatePrecision;
+  keyVersion: number;
+  encryptedPayload: CiphertextEnvelopeV1;
+}): Promise<LifeMilestoneRecord> {
+  const data = await requestJson('/milestones', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return lifeMilestoneRecordSchema.parse(data);
+}
+
+export async function apiUpdateMilestone(
+  id: string,
+  payload: {
+    periodKey: string;
+    occurredYear: number;
+    datePrecision: DatePrecision;
+    keyVersion: number;
+    expectedVersion: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<LifeMilestoneRecord> {
+  const data = await requestJson(`/milestones/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return lifeMilestoneRecordSchema.parse(data);
+}
+
+export async function apiDeleteMilestone(
+  id: string,
+  expectedVersion: number,
+): Promise<LifeMilestoneRecord> {
+  const data = await requestJson(
+    `/milestones/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE' },
+  );
+  return lifeMilestoneRecordSchema.parse(data);
 }
