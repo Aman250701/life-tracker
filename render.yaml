@@ -3,7 +3,7 @@ services:
     name: life-tracker-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build --workspace=@life-tracker/contracts && npm run build --workspace=@life-tracker/crypto && npm run prisma:generate --workspace=@life-tracker/api && npm run build --workspace=@life-tracker/api
+    buildCommand: npm ci --include=dev && npm run build --workspace=@life-tracker/contracts && npm run build --workspace=@life-tracker/crypto && npm run prisma:generate --workspace=@life-tracker/api && npm run prisma:migrate:deploy --workspace=@life-tracker/api && npm run build --workspace=@life-tracker/api
     startCommand: npm run start:prod --workspace=@life-tracker/api
     healthCheckPath: /api/v1/health
     autoDeploy: true

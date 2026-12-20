@@ -18,6 +18,21 @@ export const ciphertextEnvelopeV1Schema = z
 
 export type CiphertextEnvelopeV1 = z.infer<typeof ciphertextEnvelopeV1Schema>;
 
+/**
+ * Safe bounds for Argon2id parameters stored per user in `user_key_envelopes`.
+ * Protects clients against server-supplied DoS (excessive memory) or downgrade.
+ */
+export const argon2idParamsSchema = z
+  .object({
+    m: z.number().int().min(8192).max(262144),
+    t: z.number().int().min(1).max(10),
+    p: z.number().int().min(1).max(4),
+    outLen: z.literal(32),
+  })
+  .strict();
+
+export type Argon2idParams = z.infer<typeof argon2idParamsSchema>;
+
 export const datePrecisionSchema = z.enum([
   'EXACT',
   'MONTH',
@@ -49,6 +64,21 @@ export type GridMode = z.infer<typeof gridModeSchema>;
 export const unitSystemSchema = z.enum(['metric', 'imperial']);
 export type UnitSystem = z.infer<typeof unitSystemSchema>;
 
+export const weekStartDaySchema = z.enum(['mon', 'sun']);
+export type WeekStartDay = z.infer<typeof weekStartDaySchema>;
+
+export const auditEventTypeSchema = z.enum([
+  'VAULT_CREATED',
+  'PASSPHRASE_ROTATED',
+  'RECOVERY_KEY_ROTATED',
+  'RECOVERY_USED',
+  'VMK_REKEY_COMPLETED',
+  'ENCRYPTED_EXPORT_CREATED',
+  'PLAINTEXT_EXPORT_CONFIRMED',
+  'ACCOUNT_DELETE_REQUESTED',
+]);
+export type AuditEventType = z.infer<typeof auditEventTypeSchema>;
+
 export const PERIOD_KEY_PATTERNS = {
   year: /^\d{4}$/,
   month: /^\d{4}-(0[1-9]|1[0-2])$/,
@@ -56,13 +86,88 @@ export const PERIOD_KEY_PATTERNS = {
   day: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
 } as const;
 
+export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9_-]{2,31}$/;
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    USERNAME_PATTERN,
+    'Username must be 3-32 characters (letters, numbers, _ or -)',
+  );
+
+export const signupPasswordSchema = z
+  .string()
+  .min(10, 'Password must be at least 10 characters')
+  .max(128, 'Password must be at most 128 characters');
+
 export const DEFAULT_USER_PREFERENCES = {
   currency: 'INR',
   units: 'metric' as UnitSystem,
   gridMode: 'birthday_52' as GridMode,
+  weekStartDay: 'mon' as WeekStartDay,
   horizonYears: 85,
   autoLockMinutes: 15,
 } as const;
+
+/**
+ * Decrypted shape of `user_profiles.encrypted_profile`. Never sent plaintext to API.
+ */
+export const profilePayloadSchema = z.object({
+  displayName: z.string().trim().min(1).max(80),
+  birthDate: z
+    .string()
+    .regex(PERIOD_KEY_PATTERNS.day, 'Use YYYY-MM-DD format')
+    .nullable(),
+  horizonYears: z.number().int().min(10).max(120),
+  timezone: z.string().min(1).max(64),
+  weekStartDay: weekStartDaySchema,
+  gridMode: gridModeSchema,
+  baseCurrency: z.string().trim().length(3).toUpperCase(),
+  units: unitSystemSchema,
+  autoLockMinutes: z.number().int().min(1).max(120),
+});
+export type ProfilePayload = z.infer<typeof profilePayloadSchema>;
+
+export const authSessionResponseSchema = z.object({
+  userId: z.string().uuid(),
+  username: z.string(),
+  accessToken: z.string(),
+  refreshToken: z.string(),
+  expiresIn: z.number().int().positive(),
+});
+export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
+
+export const refreshResponseSchema = z.object({
+  accessToken: z.string(),
+  refreshToken: z.string(),
+  expiresIn: z.number().int().positive(),
+});
+export type RefreshResponse = z.infer<typeof refreshResponseSchema>;
+
+export const meResponseSchema = z.object({
+  userId: z.string().uuid(),
+  username: z.string(),
+  encryptedProfile: ciphertextEnvelopeV1Schema.nullable(),
+  profileVersion: z.number().int().positive(),
+  keyVersion: z.number().int().positive(),
+  vaultConfigured: z.boolean(),
+  linkedProviders: z.array(z.string()),
+});
+export type MeResponse = z.infer<typeof meResponseSchema>;
+
+export const vaultEnvelopeResponseSchema = z.object({
+  keyVersion: z.number().int().positive(),
+  kdfAlgorithm: z.literal('ARGON2ID'),
+  kdfParams: argon2idParamsSchema,
+  kdfSalt: z.string().min(16).max(128),
+  encryptedVmk: ciphertextEnvelopeV1Schema,
+  recoveryKdfSalt: z.string().min(16).max(128).nullable(),
+  recoveryEncryptedVmk: ciphertextEnvelopeV1Schema.nullable(),
+  recoveryEnabled: z.boolean(),
+});
+export type VaultEnvelopeResponse = z.infer<typeof vaultEnvelopeResponseSchema>;
 
 export const healthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
