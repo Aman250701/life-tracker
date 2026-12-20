@@ -130,17 +130,17 @@ export function VaultSetupPage() {
   ] as const;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-950 px-5 py-12 text-stone-100">
-      <div className="w-full max-w-lg space-y-6">
+    <div className="bg-app-backdrop flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+      <div className="animate-modal-in w-full max-w-lg space-y-6">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <span className="text-xs font-medium tracking-[0.18em] text-emerald-300 uppercase">
               Zero-Knowledge Vault Setup · Step {step} of 2
             </span>
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-50">
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
               {step === 1 ? 'Create your encryption vault' : 'Save your Recovery Key'}
             </h1>
-            <p className="text-sm text-stone-400">
+            <p className="text-sm text-zinc-400">
               {step === 1
                 ? 'Encryption runs strictly in your browser. Neither Render nor NeonDB ever sees this passphrase.'
                 : 'Your offline backup if you ever forget your Vault Passphrase.'}
@@ -149,7 +149,7 @@ export function VaultSetupPage() {
           <button
             type="button"
             onClick={() => void logout()}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-800 px-3 py-1.5 text-xs text-stone-400 hover:border-stone-600 hover:text-stone-200"
+            className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign out
@@ -159,11 +159,11 @@ export function VaultSetupPage() {
         {step === 1 ? (
           <form
             onSubmit={handleNextStep}
-            className="space-y-5 rounded-2xl border border-stone-800 bg-stone-900/60 p-6"
+            className="card-surface animate-fade-in space-y-5 p-6"
           >
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <label htmlFor="vaultPw" className="block text-xs font-medium text-stone-300">
+                <label htmlFor="vaultPw" className="block text-xs font-medium text-zinc-300">
                   Vault Passphrase
                 </label>
                 <input
@@ -172,7 +172,7 @@ export function VaultSetupPage() {
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
                   placeholder="At least 12 characters (4-5 words recommended)"
-                  className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 outline-none focus:border-emerald-500/70"
+                  className="input-base py-2.5"
                   required
                 />
                 {passphrase.length > 0 && (
@@ -181,16 +181,16 @@ export function VaultSetupPage() {
                       {[0, 1, 2, 3].map((idx) => (
                         <div
                           key={idx}
-                          className={`h-1 flex-1 rounded-full ${
+                          className={`h-1 flex-1 rounded-full transition-colors ${
                             idx < strength.score
                               ? barColors[strength.score]
-                              : 'bg-stone-800'
+                              : 'bg-white/10'
                           }`}
                         />
                       ))}
                     </div>
-                    <p className="text-xs text-stone-400">
-                      Strength: <span className="text-stone-200">{strength.label}</span>
+                    <p className="text-xs text-zinc-400">
+                      Strength: <span className="text-zinc-200">{strength.label}</span>
                       {strength.feedback[0] ? ` · ${strength.feedback[0]}` : ''}
                     </p>
                   </div>
@@ -198,7 +198,7 @@ export function VaultSetupPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="vaultPwConfirm" className="block text-xs font-medium text-stone-300">
+                <label htmlFor="vaultPwConfirm" className="block text-xs font-medium text-zinc-300">
                   Confirm Vault Passphrase
                 </label>
                 <input
@@ -207,19 +207,19 @@ export function VaultSetupPage() {
                   value={confirmPassphrase}
                   onChange={(e) => setConfirmPassphrase(e.target.value)}
                   placeholder="Repeat Vault Passphrase"
-                  className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 outline-none focus:border-emerald-500/70"
+                  className="input-base py-2.5"
                   required
                 />
               </div>
             </div>
 
-            <div className="border-t border-stone-800 pt-4">
-              <p className="mb-3 text-xs font-medium tracking-wide text-stone-400 uppercase">
+            <div className="border-t border-white/[0.07] pt-4">
+              <p className="mb-3 text-xs font-medium tracking-wide text-zinc-400 uppercase">
                 Encrypted Profile Basics
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label htmlFor="displayName" className="block text-xs text-stone-300">
+                  <label htmlFor="displayName" className="block text-xs text-zinc-300">
                     Display name
                   </label>
                   <input
@@ -227,12 +227,12 @@ export function VaultSetupPage() {
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                    className="input-base"
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="birthDate" className="block text-xs text-stone-300">
+                  <label htmlFor="birthDate" className="block text-xs text-zinc-300">
                     Birth date (optional now)
                   </label>
                   <input
@@ -240,11 +240,11 @@ export function VaultSetupPage() {
                     type="date"
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
-                    className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                    className="input-base"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="horizonYears" className="block text-xs text-stone-300">
+                  <label htmlFor="horizonYears" className="block text-xs text-zinc-300">
                     Horizon (years)
                   </label>
                   <input
@@ -254,11 +254,11 @@ export function VaultSetupPage() {
                     max={120}
                     value={horizonYears}
                     onChange={(e) => setHorizonYears(Number(e.target.value))}
-                    className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                    className="input-base"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="baseCurrency" className="block text-xs text-stone-300">
+                  <label htmlFor="baseCurrency" className="block text-xs text-zinc-300">
                     Base currency
                   </label>
                   <input
@@ -267,32 +267,32 @@ export function VaultSetupPage() {
                     maxLength={3}
                     value={baseCurrency}
                     onChange={(e) => setBaseCurrency(e.target.value.toUpperCase())}
-                    className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                    className="input-base"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="units" className="block text-xs text-stone-300">
+                  <label htmlFor="units" className="block text-xs text-zinc-300">
                     Units
                   </label>
                   <select
                     id="units"
                     value={units}
                     onChange={(e) => setUnits(e.target.value as UnitSystem)}
-                    className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                    className="input-base"
                   >
                     <option value="metric">Metric (kg / cm / km)</option>
                     <option value="imperial">Imperial (lb / in / mi)</option>
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="gridMode" className="block text-xs text-stone-300">
+                  <label htmlFor="gridMode" className="block text-xs text-zinc-300">
                     Life grid mode
                   </label>
                   <select
                     id="gridMode"
                     value={gridMode}
                     onChange={(e) => setGridMode(e.target.value as GridMode)}
-                    className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                    className="input-base"
                   >
                     <option value="birthday_52">Birthday 52-week rows</option>
                     <option value="iso_calendar">ISO calendar weeks</option>
@@ -310,17 +310,14 @@ export function VaultSetupPage() {
               </div>
             )}
 
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-emerald-400"
-            >
+            <button type="submit" className="btn-primary w-full py-2.5 text-sm">
               Continue to Recovery Key
             </button>
           </form>
         ) : (
           <form
             onSubmit={(e) => void handleFinish(e)}
-            className="space-y-5 rounded-2xl border border-stone-800 bg-stone-900/60 p-6"
+            className="card-surface animate-fade-in space-y-5 p-6"
           >
             <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
@@ -333,7 +330,7 @@ export function VaultSetupPage() {
             <div className="space-y-2">
               <div
                 aria-label="Recovery key"
-                className="flex flex-wrap gap-x-2 gap-y-1.5 rounded-xl border border-stone-700 bg-stone-950 p-4 font-mono text-sm tracking-wide text-emerald-300 select-all"
+                className="flex flex-wrap gap-x-2 gap-y-1.5 rounded-xl border border-white/10 bg-[#0b0c0e] p-4 font-mono text-sm tracking-wide text-emerald-300 select-all"
               >
                 {recoveryKey.split('-').map((group, idx, arr) => (
                   <span key={`${group}-${idx}`} className="whitespace-nowrap">
@@ -346,7 +343,7 @@ export function VaultSetupPage() {
                 <button
                   type="button"
                   onClick={() => void handleCopyRecoveryKey()}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-700 px-3 py-2 text-xs font-medium text-stone-200 hover:border-stone-500"
+                  className="btn-secondary flex-1 text-xs"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
                   {copied ? 'Copied' : 'Copy key'}
@@ -354,7 +351,7 @@ export function VaultSetupPage() {
                 <button
                   type="button"
                   onClick={handleDownloadRecoveryKey}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-700 px-3 py-2 text-xs font-medium text-stone-200 hover:border-stone-500"
+                  className="btn-secondary flex-1 text-xs"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download .txt
@@ -362,7 +359,7 @@ export function VaultSetupPage() {
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-stone-300">
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-zinc-300">
               <input
                 type="checkbox"
                 checked={savedConfirmed}
@@ -373,7 +370,7 @@ export function VaultSetupPage() {
             </label>
 
             <div className="space-y-1.5">
-              <label htmlFor="lastFour" className="block text-xs font-medium text-stone-300">
+              <label htmlFor="lastFour" className="block text-xs font-medium text-zinc-300">
                 Type the last 4 characters to verify backup
               </label>
               <input
@@ -383,7 +380,7 @@ export function VaultSetupPage() {
                 value={lastFourInput}
                 onChange={(e) => setLastFourInput(e.target.value.toUpperCase())}
                 placeholder="XXXX"
-                className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2 font-mono text-sm uppercase tracking-widest text-stone-100 outline-none focus:border-emerald-500/70"
+                className="input-base font-mono tracking-widest uppercase"
                 required
               />
             </div>
@@ -402,14 +399,14 @@ export function VaultSetupPage() {
                 type="button"
                 onClick={() => setStep(1)}
                 disabled={submitting}
-                className="rounded-lg border border-stone-700 px-4 py-2.5 text-sm text-stone-300 hover:border-stone-500"
+                className="btn-secondary px-4 py-2.5"
               >
                 Back
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                className="btn-primary flex-1 py-2.5"
               >
                 <KeyRound className="h-4 w-4" />
                 {submitting ? 'Deriving keys & encrypting…' : 'Initialize encrypted vault'}

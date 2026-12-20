@@ -1,11 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, Plus, Target, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Edit3, Plus, Target } from 'lucide-react';
 import {
   getIsoWeekKey,
   getTodayIsoDate,
   type GoalGranularity,
   type GoalStatus,
 } from '@life-tracker/contracts';
+import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
+import { ModalDialog } from '../components/ModalDialog';
 import { useData, type DecryptedGoal } from '../context/DataContext';
 
 const TABS: Array<{ id: GoalGranularity; label: string }> = [
@@ -14,6 +16,8 @@ const TABS: Array<{ id: GoalGranularity; label: string }> = [
   { id: 'WEEKLY', label: 'Weekly' },
   { id: 'DAILY', label: 'Daily' },
 ];
+
+const PROGRESS_PRESETS = [25, 50, 75, 100] as const;
 
 function defaultPeriodFor(granularity: GoalGranularity, today: string): string {
   if (granularity === 'YEARLY') return today.slice(0, 4);
@@ -25,8 +29,15 @@ function defaultPeriodFor(granularity: GoalGranularity, today: string): string {
 const STATUS_BADGE: Record<GoalStatus, string> = {
   ACTIVE: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
   COMPLETED: 'border-sky-500/30 bg-sky-500/10 text-sky-200',
-  ARCHIVED: 'border-stone-700 bg-stone-800/60 text-stone-400',
+  ARCHIVED: 'border-white/10 bg-white/[0.05] text-zinc-400',
   DROPPED: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+};
+
+const PROGRESS_BAR: Record<GoalStatus, string> = {
+  ACTIVE: 'bg-gradient-to-r from-emerald-500 to-emerald-300',
+  COMPLETED: 'bg-gradient-to-r from-sky-500 to-sky-300',
+  ARCHIVED: 'bg-zinc-500',
+  DROPPED: 'bg-rose-400/80',
 };
 
 export function GoalsPage() {
@@ -40,6 +51,7 @@ export function GoalsPage() {
   const [checkInGoal, setCheckInGoal] = useState<DecryptedGoal | null>(null);
   const [checkInPct, setCheckInPct] = useState(50);
   const [checkInNote, setCheckInNote] = useState('');
+  const [checkInError, setCheckInError] = useState<string | null>(null);
 
   // Form state
   const [title, setTitle] = useState('');
@@ -114,6 +126,13 @@ export function GoalsPage() {
     setModalOpen(true);
   }
 
+  function openCheckIn(goal: DecryptedGoal) {
+    setCheckInGoal(goal);
+    setCheckInPct(goal.payload.progressPct);
+    setCheckInNote('');
+    setCheckInError(null);
+  }
+
   async function handleSave(event: FormEvent) {
     event.preventDefault();
     setError(null);
@@ -148,6 +167,7 @@ export function GoalsPage() {
   async function handleCheckIn(event: FormEvent) {
     event.preventDefault();
     if (!checkInGoal) return;
+    setCheckInError(null);
     setBusy(true);
     try {
       await addGoalCheckIn({
@@ -176,37 +196,35 @@ export function GoalsPage() {
       });
       setCheckInGoal(null);
       setCheckInNote('');
+    } catch (err) {
+      setCheckInError(err instanceof Error ? err.message : 'Failed to save check-in');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8 md:px-8">
+    <div className="animate-fade-in mx-auto flex max-w-5xl flex-col gap-6 px-4 py-7 md:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] text-emerald-300 uppercase">
+          <p className="text-[11px] font-medium tracking-[0.18em] text-emerald-300/90 uppercase">
             Plan · Cascading Goals
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-50">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-50">
             Goals
           </h1>
-          <p className="mt-0.5 text-sm text-stone-400">
+          <p className="mt-0.5 text-sm text-zinc-400">
             Connect daily actions up through weekly, monthly, and yearly goals — all encrypted in browser.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openNew}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-medium text-stone-950 hover:bg-emerald-400"
-        >
+        <button type="button" onClick={openNew} className="btn-primary">
           <Plus className="h-3.5 w-3.5" />
           New {tab.toLowerCase()} goal
         </button>
       </header>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-stone-800 bg-stone-900 p-0.5 text-xs">
+        <div className="segmented-track text-xs">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -215,7 +233,7 @@ export function GoalsPage() {
               className={`rounded-md px-3 py-1.5 transition ${
                 tab === t.id
                   ? 'bg-emerald-500/20 font-medium text-emerald-200'
-                  : 'text-stone-400 hover:text-stone-200'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               {t.label}
@@ -223,20 +241,24 @@ export function GoalsPage() {
           ))}
         </div>
         <input
+          aria-label="Filter goals by period"
           value={periodFilter}
           onChange={(e) => setPeriodFilter(e.target.value)}
           placeholder={`Filter period (e.g. ${defaultPeriodFor(tab, today)})`}
-          className="input-base max-w-[220px] font-mono text-xs"
+          className="input-base max-w-[230px] font-mono text-xs"
         />
       </div>
 
       {visibleGoals.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-stone-800 bg-stone-900/30 p-10 text-center">
-          <Target className="mx-auto h-7 w-7 text-stone-600" />
-          <p className="mt-3 text-sm text-stone-300">No {tab.toLowerCase()} goals yet.</p>
-          <p className="mt-1 text-xs text-stone-500">
+        <div className="card-surface border-dashed p-10 text-center">
+          <Target className="mx-auto h-7 w-7 text-zinc-600" />
+          <p className="mt-3 text-sm text-zinc-300">No {tab.toLowerCase()} goals yet.</p>
+          <p className="mt-1 text-xs text-zinc-500">
             Create one and link it to a higher-level goal to build your cascade.
           </p>
+          <button type="button" onClick={openNew} className="btn-secondary mt-4">
+            <Plus className="h-3.5 w-3.5" /> Create {tab.toLowerCase()} goal
+          </button>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -247,10 +269,10 @@ export function GoalsPage() {
             return (
               <article
                 key={goal.id}
-                className="flex flex-col gap-3 rounded-xl border border-stone-800 bg-stone-900/50 p-5"
+                className="card-surface flex flex-col gap-3 p-5 transition hover:border-white/[0.14]"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs text-emerald-300">
                         {goal.periodKey}
@@ -261,63 +283,62 @@ export function GoalsPage() {
                         {goal.payload.status}
                       </span>
                       {goal.payload.lifeArea && (
-                        <span className="text-[11px] text-stone-500">
+                        <span className="text-[11px] text-zinc-500">
                           {goal.payload.lifeArea}
                         </span>
                       )}
                     </div>
-                    <h2 className="text-sm font-semibold text-stone-100">
+                    <h2 className="text-sm font-semibold text-zinc-100">
                       {goal.payload.title}
                     </h2>
                   </div>
                   <button
                     type="button"
                     onClick={() => openEdit(goal)}
-                    className="rounded px-2 py-1 text-xs text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                    aria-label={`Edit ${goal.payload.title}`}
+                    className="btn-secondary shrink-0 px-2.5 py-1 text-xs"
                   >
+                    <Edit3 className="h-3 w-3" />
                     Edit
                   </button>
                 </div>
 
                 {parent && (
-                  <p className="text-[11px] text-stone-400">
-                    ↳ Supports <span className="text-stone-200">{parent.payload.title}</span> (
+                  <p className="text-[11px] text-zinc-400">
+                    ↳ Supports <span className="text-zinc-200">{parent.payload.title}</span> (
                     {parent.periodKey})
                   </p>
                 )}
 
                 {goal.payload.description && (
-                  <p className="text-xs text-stone-400">{goal.payload.description}</p>
+                  <p className="text-xs leading-relaxed text-zinc-400">{goal.payload.description}</p>
                 )}
 
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] tabular-nums text-stone-400">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] tabular-nums text-zinc-400">
                     <span>Progress</span>
-                    <span className="font-medium text-stone-200">
+                    <span className="font-medium text-zinc-200">
                       {goal.payload.progressPct}%
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="h-full rounded-full bg-emerald-400 transition-all"
+                      className={`h-full rounded-full transition-all duration-300 ${PROGRESS_BAR[goal.payload.status]}`}
                       style={{ width: `${goal.payload.progressPct}%` }}
                     />
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-800/80 pt-3 text-xs">
-                  <span className="text-stone-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+                  <span className="text-zinc-500">
                     {childStat ? `${childStat.done}/${childStat.total} child goals` : ''}
                     {childStat && goalLogs.length > 0 ? ' · ' : ''}
-                    {goalLogs.length > 0 ? `${goalLogs.length} check-ins` : ''}
+                    {goalLogs.length > 0 ? `${goalLogs.length} check-in${goalLogs.length === 1 ? '' : 's'}` : ''}
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCheckInGoal(goal);
-                      setCheckInPct(goal.payload.progressPct);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-700 px-2.5 py-1 text-xs text-stone-200 hover:border-emerald-500/50"
+                    onClick={() => openCheckIn(goal)}
+                    className="btn-secondary px-2.5 py-1 text-xs"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
                     Check in
@@ -330,113 +351,110 @@ export function GoalsPage() {
       )}
 
       {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        <ModalDialog
+          title={editing ? 'Edit Goal' : `New ${tab.toLowerCase()} Goal`}
+          subtitle="Stored encrypted with client-side keys."
+          icon={<Target className="h-4 w-4 text-emerald-300" />}
+          onClose={() => setModalOpen(false)}
         >
-          <div className="w-full max-w-md rounded-2xl border border-stone-800 bg-stone-900 p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-stone-100">
-                {editing ? 'Edit Goal' : `New ${tab.toLowerCase()} Goal`}
-              </h2>
-              <button type="button" onClick={() => setModalOpen(false)} aria-label="Close">
-                <X className="h-4 w-4 text-stone-400" />
-              </button>
+          <form onSubmit={(e) => void handleSave(e)} className="space-y-3.5">
+            <label className="block space-y-1 text-xs font-medium text-zinc-300">
+              <span>Title</span>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} className="input-base" required />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Period key</span>
+                <input value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="input-base font-mono" required />
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Status</span>
+                <select value={status} onChange={(e) => setStatus(e.target.value as GoalStatus)} className="input-base">
+                  <option value="ACTIVE">Active</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="ARCHIVED">Archived</option>
+                  <option value="DROPPED">Dropped</option>
+                </select>
+              </label>
             </div>
-            <form onSubmit={(e) => void handleSave(e)} className="space-y-3">
-              <label className="block space-y-1 text-xs text-stone-300">
-                <span>Title</span>
-                <input value={title} onChange={(e) => setTitle(e.target.value)} className="input-base" required />
+            {parentCandidates.length > 0 && (
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Parent goal (optional)</span>
+                <select value={parentGoalId} onChange={(e) => setParentGoalId(e.target.value)} className="input-base">
+                  <option value="">None</option>
+                  {parentCandidates.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      [{p.granularity} · {p.periodKey}] {p.payload.title}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Period key</span>
-                  <input value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="input-base font-mono" required />
-                </label>
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Status</span>
-                  <select value={status} onChange={(e) => setStatus(e.target.value as GoalStatus)} className="input-base">
-                    <option value="ACTIVE">Active</option>
-                    <option value="COMPLETED">Completed</option>
-                    <option value="ARCHIVED">Archived</option>
-                    <option value="DROPPED">Dropped</option>
-                  </select>
-                </label>
-              </div>
-              {parentCandidates.length > 0 && (
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Parent goal (optional)</span>
-                  <select value={parentGoalId} onChange={(e) => setParentGoalId(e.target.value)} className="input-base">
-                    <option value="">None</option>
-                    {parentCandidates.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        [{p.granularity} · {p.periodKey}] {p.payload.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div className="grid grid-cols-3 gap-3">
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Progress %</span>
-                  <input type="number" min={0} max={100} value={progressPct} onChange={(e) => setProgressPct(Number(e.target.value))} className="input-base" />
-                </label>
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Priority (1–5)</span>
-                  <input type="number" min={1} max={5} value={priority} onChange={(e) => setPriority(Number(e.target.value))} className="input-base" />
-                </label>
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Area</span>
-                  <input value={lifeArea} onChange={(e) => setLifeArea(e.target.value)} placeholder="Health" className="input-base" />
-                </label>
-              </div>
-              <label className="block space-y-1 text-xs text-stone-300">
-                <span>Notes</span>
-                <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="input-base" />
+            )}
+            <div className="grid grid-cols-3 gap-3">
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Progress %</span>
+                <input type="number" min={0} max={100} value={progressPct} onChange={(e) => setProgressPct(Number(e.target.value))} className="input-base" />
               </label>
-              {error && <p className="text-xs text-rose-300">{error}</p>}
-              <div className="flex items-center justify-between pt-2">
-                {editing ? (
-                  <button
-                    type="button"
-                    onClick={() => void deleteGoal(editing).then(() => setModalOpen(false))}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-3 py-2 text-xs text-rose-300"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <button
-                  type="submit"
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Priority (1–5)</span>
+                <input type="number" min={1} max={5} value={priority} onChange={(e) => setPriority(Number(e.target.value))} className="input-base" />
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Area</span>
+                <input value={lifeArea} onChange={(e) => setLifeArea(e.target.value)} placeholder="Health" className="input-base" />
+              </label>
+            </div>
+            <label className="block space-y-1 text-xs font-medium text-zinc-300">
+              <span>Notes</span>
+              <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="input-base" />
+            </label>
+            {error && (
+              <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {error}
+              </p>
+            )}
+            <div className="flex items-center justify-between border-t border-white/[0.07] pt-3">
+              {editing ? (
+                <ConfirmDeleteButton
                   disabled={busy}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-medium text-stone-950 hover:bg-emerald-400"
-                >
+                  ariaLabel={`Delete goal ${editing.payload.title}`}
+                  onConfirm={async () => {
+                    await deleteGoal(editing);
+                    setModalOpen(false);
+                  }}
+                />
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" disabled={busy} className="btn-primary">
                   {busy ? 'Encrypting…' : 'Save goal'}
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+          </form>
+        </ModalDialog>
       )}
 
       {checkInGoal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        <ModalDialog
+          title={`Check in: ${checkInGoal.payload.title}`}
+          subtitle="Setting 100% automatically marks this goal completed."
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-300" />}
+          maxWidthClass="max-w-sm"
+          onClose={() => setCheckInGoal(null)}
         >
-          <form
-            onSubmit={(e) => void handleCheckIn(e)}
-            className="w-full max-w-sm space-y-4 rounded-2xl border border-stone-800 bg-stone-900 p-6"
-          >
-            <h2 className="text-base font-semibold text-stone-100">
-              Check in: {checkInGoal.payload.title}
-            </h2>
-            <label className="block space-y-1 text-xs text-stone-300">
-              <span>Updated progress ({checkInPct}%)</span>
+          <form onSubmit={(e) => void handleCheckIn(e)} className="space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-medium text-zinc-300">
+                <label htmlFor="checkInRange">Updated progress</label>
+                <span className="font-mono text-emerald-300">{checkInPct}%</span>
+              </div>
               <input
+                id="checkInRange"
                 type="range"
                 min={0}
                 max={100}
@@ -444,34 +462,50 @@ export function GoalsPage() {
                 onChange={(e) => setCheckInPct(Number(e.target.value))}
                 className="w-full accent-emerald-500"
               />
-            </label>
-            <label className="block space-y-1 text-xs text-stone-300">
+              <div className="grid grid-cols-4 gap-1.5">
+                {PROGRESS_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCheckInPct(preset)}
+                    className={`rounded-md border py-1 font-mono text-[11px] transition ${
+                      checkInPct === preset
+                        ? preset === 100
+                          ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
+                          : 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
+                        : 'border-white/10 bg-[#0b0c0e]/70 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="block space-y-1 text-xs font-medium text-zinc-300">
               <span>Note (encrypted)</span>
               <textarea
                 rows={2}
                 value={checkInNote}
                 onChange={(e) => setCheckInNote(e.target.value)}
+                placeholder="What moved this forward?"
                 className="input-base"
               />
             </label>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setCheckInGoal(null)}
-                className="rounded-lg border border-stone-700 px-3 py-1.5 text-xs text-stone-300"
-              >
+            {checkInError && (
+              <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {checkInError}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 border-t border-white/[0.07] pt-3">
+              <button type="button" onClick={() => setCheckInGoal(null)} className="btn-secondary">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-lg bg-emerald-500 px-4 py-1.5 text-xs font-medium text-stone-950"
-              >
-                Save check-in
+              <button type="submit" disabled={busy} className="btn-primary">
+                {busy ? 'Saving…' : 'Save check-in'}
               </button>
             </div>
           </form>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

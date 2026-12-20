@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Search,
   Sparkles,
-  Trash2,
+  X,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -16,8 +16,25 @@ import {
   PERIOD_KEY_PATTERNS,
   type DatePrecision,
 } from '@life-tracker/contracts';
+import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { useData } from '../context/DataContext';
+
+const MOOD_OPTIONS = [
+  { score: 1, label: 'Low', activeClass: 'border-rose-400/70 bg-rose-500/20 text-rose-200' },
+  { score: 2, label: 'Rough', activeClass: 'border-orange-400/70 bg-orange-500/20 text-orange-200' },
+  { score: 3, label: 'Okay', activeClass: 'border-amber-400/70 bg-amber-500/20 text-amber-200' },
+  { score: 4, label: 'Good', activeClass: 'border-lime-400/70 bg-lime-500/20 text-lime-200' },
+  { score: 5, label: 'Great', activeClass: 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200' },
+] as const;
+
+const ENERGY_OPTIONS = [
+  { score: 1, label: 'Drained', activeClass: 'border-rose-400/70 bg-rose-500/20 text-rose-200' },
+  { score: 2, label: 'Low', activeClass: 'border-orange-400/70 bg-orange-500/20 text-orange-200' },
+  { score: 3, label: 'Steady', activeClass: 'border-amber-400/70 bg-amber-500/20 text-amber-200' },
+  { score: 4, label: 'High', activeClass: 'border-sky-400/70 bg-sky-500/20 text-sky-200' },
+  { score: 5, label: 'Peak', activeClass: 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200' },
+] as const;
 
 function shiftIsoWeek(periodKey: string, delta: number): string {
   const { startDate } = getIsoWeekDateRange(periodKey);
@@ -135,6 +152,49 @@ export function JournalPage() {
     }
   }, [activeKey, existingEntry, currentIsoWeek]);
 
+  const isDirty = useMemo(() => {
+    const baseTitle = existingEntry?.payload.title ?? '';
+    const baseBody = existingEntry?.payload.bodyMarkdown ?? '';
+    const baseMood = existingEntry?.payload.moodScore ?? null;
+    const baseEnergy = existingEntry?.payload.energyScore ?? null;
+    const baseHighlights = existingEntry?.payload.highlights.join('\n') ?? '';
+    const baseLowlights = existingEntry?.payload.lowlights.join('\n') ?? '';
+    const baseGratitude = existingEntry?.payload.gratitude.join('\n') ?? '';
+    const baseLocation = existingEntry?.payload.location ?? '';
+    const baseTags = existingEntry?.payload.tags.join(', ') ?? '';
+    const basePrecision: DatePrecision = existingEntry?.datePrecision ?? 'EXACT';
+    const baseBackfilled = existingEntry?.isBackfilled ?? activeKey < currentIsoWeek;
+
+    return (
+      title !== baseTitle ||
+      bodyMarkdown !== baseBody ||
+      moodScore !== baseMood ||
+      energyScore !== baseEnergy ||
+      highlightsRaw !== baseHighlights ||
+      lowlightsRaw !== baseLowlights ||
+      gratitudeRaw !== baseGratitude ||
+      location !== baseLocation ||
+      tagsRaw !== baseTags ||
+      datePrecision !== basePrecision ||
+      isBackfilled !== baseBackfilled
+    );
+  }, [
+    existingEntry,
+    activeKey,
+    currentIsoWeek,
+    title,
+    bodyMarkdown,
+    moodScore,
+    energyScore,
+    highlightsRaw,
+    lowlightsRaw,
+    gratitudeRaw,
+    location,
+    tagsRaw,
+    datePrecision,
+    isBackfilled,
+  ]);
+
   // Backfill stats for selected era or year (works for ANY era from birth onward)
   const backfillInfo = useMemo(() => {
     const loggedSet = new Set(
@@ -210,8 +270,7 @@ export function JournalPage() {
     });
   }, [journalEntries, searchQuery]);
 
-  async function handleSave(event: FormEvent) {
-    event.preventDefault();
+  const performSave = useCallback(async () => {
     setFeedback(null);
     setError(null);
     setSaving(true);
@@ -252,6 +311,47 @@ export function JournalPage() {
     } finally {
       setSaving(false);
     }
+  }, [
+    activeKey,
+    activeRange.endDate,
+    activeRange.startDate,
+    bodyMarkdown,
+    datePrecision,
+    energyScore,
+    existingEntry?.id,
+    existingEntry?.version,
+    gratitudeRaw,
+    highlightsRaw,
+    isBackfilled,
+    location,
+    lowlightsRaw,
+    moodScore,
+    navigate,
+    paramKey,
+    saveWeeklyJournal,
+    tagsRaw,
+    title,
+  ]);
+
+  const saveRef = useRef(performSave);
+  saveRef.current = performSave;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (!saving) {
+          void saveRef.current();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [saving]);
+
+  async function handleSave(event: FormEvent) {
+    event.preventDefault();
+    await performSave();
   }
 
   async function handleDelete() {
@@ -274,17 +374,18 @@ export function JournalPage() {
       : 0;
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 lg:flex-row lg:px-8">
+    <div className="animate-fade-in mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 lg:flex-row lg:px-8">
       {/* Left rail: Backfill + Search + Timeline */}
       <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-72">
-        <div className="rounded-xl border border-stone-800 bg-stone-900/50 p-4 space-y-3">
+        <div className="card-surface space-y-3 p-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold tracking-wide text-stone-300 uppercase">
+            <h2 className="text-[11px] font-semibold tracking-[0.12em] text-zinc-300 uppercase">
               Backfill Progress
             </h2>
             <span className="font-mono text-xs text-emerald-300">{pct}%</span>
           </div>
           <select
+            aria-label="Backfill progress scope"
             value={backfillScope}
             onChange={(e) => setBackfillScope(e.target.value)}
             className="input-base text-xs"
@@ -306,21 +407,21 @@ export function JournalPage() {
           </select>
           {backfillInfo && (
             <>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                 <div
-                  className="h-full rounded-full bg-emerald-400 transition-all"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-stone-400">
-                <span>
-                  {backfillInfo.logged} / {backfillInfo.total} weeks ({backfillInfo.label})
+              <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                <span className="truncate">
+                  {backfillInfo.logged} / {backfillInfo.total} wks ({backfillInfo.label})
                 </span>
                 {backfillInfo.nextEmpty && (
                   <button
                     type="button"
                     onClick={() => navigate(`/journal/${backfillInfo.nextEmpty}`)}
-                    className="inline-flex items-center gap-1 text-emerald-300 hover:underline"
+                    className="inline-flex shrink-0 items-center gap-1 text-emerald-300 hover:underline"
                   >
                     <Sparkles className="h-3 w-3" /> Next empty
                   </button>
@@ -331,18 +432,29 @@ export function JournalPage() {
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-stone-500" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-500" />
           <input
+            aria-label="Search decrypted journal entries"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search decrypted entries…"
-            className="input-base pl-8 text-xs"
+            className="input-base pl-8 pr-8 text-xs"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setSearchQuery('')}
+              className="absolute inset-y-0 right-2 flex items-center text-zinc-500 transition hover:text-zinc-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="max-h-[420px] space-y-1.5 overflow-y-auto rounded-xl border border-stone-800 bg-stone-900/40 p-2">
+        <div className="card-surface max-h-[420px] space-y-1 overflow-y-auto p-2">
           {filteredEntries.length === 0 ? (
-            <p className="p-3 text-xs text-stone-500">
+            <p className="p-3 text-xs text-zinc-500">
               {searchQuery ? 'No matching entries.' : 'No weekly entries saved yet.'}
             </p>
           ) : (
@@ -353,8 +465,8 @@ export function JournalPage() {
                 onClick={() => navigate(`/journal/${entry.periodKey}`)}
                 className={`w-full rounded-lg border px-3 py-2 text-left transition ${
                   entry.periodKey === activeKey
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : 'border-transparent hover:border-stone-700 hover:bg-stone-800/60'
+                    ? 'border-emerald-400/35 bg-emerald-500/12'
+                    : 'border-transparent hover:border-white/[0.08] hover:bg-white/[0.04]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -362,15 +474,15 @@ export function JournalPage() {
                     {entry.periodKey}
                   </span>
                   {entry.payload.moodScore !== null && (
-                    <span className="text-[11px] text-stone-400">
+                    <span className="text-[11px] text-zinc-400">
                       Mood {entry.payload.moodScore}/5
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 truncate text-xs font-medium text-stone-100">
+                <p className="mt-0.5 truncate text-xs font-medium text-zinc-100">
                   {entry.payload.title || 'Untitled week'}
                 </p>
-                <p className="truncate text-[11px] text-stone-500">
+                <p className="truncate text-[11px] text-zinc-500">
                   {entry.payload.wordCount} words
                   {entry.isBackfilled ? ' · Backfilled' : ''}
                 </p>
@@ -383,30 +495,38 @@ export function JournalPage() {
       {/* Main editor */}
       <form
         onSubmit={(e) => void handleSave(e)}
-        className="flex min-w-0 flex-1 flex-col gap-5 rounded-2xl border border-stone-800 bg-stone-900/50 p-5 md:p-6"
+        className="card-surface flex min-w-0 flex-1 flex-col gap-5 p-5 md:p-6"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
           <div className="flex items-center gap-2">
             <button
               type="button"
               aria-label="Previous week"
               onClick={() => navigate(`/journal/${shiftIsoWeek(activeKey, -1)}`)}
-              className="rounded-lg border border-stone-700 p-1.5 text-stone-300 hover:border-stone-500"
+              className="btn-secondary p-1.5"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <div>
-              <h1 className="font-mono text-lg font-semibold text-stone-50">{activeKey}</h1>
-              <p className="text-xs text-stone-400">
+              <div className="flex items-center gap-2">
+                <h1 className="font-mono text-lg font-semibold text-zinc-50">{activeKey}</h1>
+                {isDirty && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                    Unsaved changes
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-400">
                 {activeRange.startDate} → {activeRange.endDate}
-                {existingEntry ? ` · v${existingEntry.version}` : ' · Unsaved'}
+                {existingEntry ? ` · v${existingEntry.version}` : ' · Draft'}
               </p>
             </div>
             <button
               type="button"
               aria-label="Next week"
               onClick={() => navigate(`/journal/${shiftIsoWeek(activeKey, 1)}`)}
-              className="rounded-lg border border-stone-700 p-1.5 text-stone-300 hover:border-stone-500"
+              className="btn-secondary p-1.5"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -414,14 +534,14 @@ export function JournalPage() {
               <button
                 type="button"
                 onClick={() => navigate(`/journal/${currentIsoWeek}`)}
-                className="ml-1 rounded-md border border-stone-700 px-2.5 py-1 text-xs text-stone-300 hover:border-stone-500"
+                className="btn-secondary ml-1 px-2.5 py-1 text-xs"
               >
                 This week
               </button>
             )}
           </div>
 
-          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+          <div className="segmented-track text-xs">
             {(['write', 'split', 'preview'] as const).map((tab) => (
               <button
                 key={tab}
@@ -429,8 +549,8 @@ export function JournalPage() {
                 onClick={() => setViewTab(tab)}
                 className={`rounded-md px-2.5 py-1 capitalize transition ${
                   viewTab === tab
-                    ? 'bg-stone-800 font-medium text-stone-100'
-                    : 'text-stone-400 hover:text-stone-200'
+                    ? 'bg-white/[0.1] font-medium text-zinc-100'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {tab}
@@ -443,51 +563,57 @@ export function JournalPage() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Give this week a headline…"
-          className="w-full rounded-lg border border-stone-800 bg-stone-950 px-3.5 py-2.5 text-base font-medium text-stone-50 placeholder-stone-500 outline-none focus:border-emerald-500/70"
+          className="input-base py-2.5 text-base font-medium"
         />
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1">
-            <span className="text-xs text-stone-400">Mood (1–5)</span>
-            <div className="flex gap-1">
-              {[1, 2, 3, 4, 5].map((n) => (
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-400">Mood</span>
+            <div className="grid grid-cols-5 gap-1.5">
+              {MOOD_OPTIONS.map((opt) => (
                 <button
-                  key={n}
+                  key={opt.score}
                   type="button"
-                  onClick={() => setMoodScore(moodScore === n ? null : n)}
-                  className={`h-8 flex-1 rounded-md border text-xs font-medium transition ${
-                    moodScore === n
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-                      : 'border-stone-700 bg-stone-950 text-stone-400 hover:text-stone-200'
+                  aria-pressed={moodScore === opt.score}
+                  onClick={() => setMoodScore(moodScore === opt.score ? null : opt.score)}
+                  className={`flex flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-[11px] transition ${
+                    moodScore === opt.score
+                      ? opt.activeClass
+                      : 'border-white/[0.08] bg-[#0b0c0e]/70 text-zinc-400 hover:border-white/20 hover:text-zinc-200'
                   }`}
                 >
-                  {n}
+                  <span className="font-mono text-xs font-semibold leading-none">{opt.score}</span>
+                  <span className="mt-0.5 text-[10px] leading-none">{opt.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="space-y-1">
-            <span className="text-xs text-stone-400">Energy (1–5)</span>
-            <div className="flex gap-1">
-              {[1, 2, 3, 4, 5].map((n) => (
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-zinc-400">Energy</span>
+            <div className="grid grid-cols-5 gap-1.5">
+              {ENERGY_OPTIONS.map((opt) => (
                 <button
-                  key={n}
+                  key={opt.score}
                   type="button"
-                  onClick={() => setEnergyScore(energyScore === n ? null : n)}
-                  className={`h-8 flex-1 rounded-md border text-xs font-medium transition ${
-                    energyScore === n
-                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                      : 'border-stone-700 bg-stone-950 text-stone-400 hover:text-stone-200'
+                  aria-pressed={energyScore === opt.score}
+                  onClick={() => setEnergyScore(energyScore === opt.score ? null : opt.score)}
+                  className={`flex flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-[11px] transition ${
+                    energyScore === opt.score
+                      ? opt.activeClass
+                      : 'border-white/[0.08] bg-[#0b0c0e]/70 text-zinc-400 hover:border-white/20 hover:text-zinc-200'
                   }`}
                 >
-                  {n}
+                  <span className="font-mono text-xs font-semibold leading-none">{opt.score}</span>
+                  <span className="mt-0.5 text-[10px] leading-none">{opt.label}</span>
                 </button>
               ))}
             </div>
           </div>
+        </div>
 
-          <label className="space-y-1 text-xs text-stone-400">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs font-medium text-zinc-400">
             <span>Location</span>
             <input
               value={location}
@@ -497,7 +623,7 @@ export function JournalPage() {
             />
           </label>
 
-          <label className="space-y-1 text-xs text-stone-400">
+          <label className="space-y-1 text-xs font-medium text-zinc-400">
             <span>Date precision</span>
             <select
               value={datePrecision}
@@ -516,10 +642,10 @@ export function JournalPage() {
           className={`grid gap-4 ${viewTab === 'split' ? 'lg:grid-cols-2' : 'grid-cols-1'}`}
         >
           {viewTab !== 'preview' && (
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs text-stone-400">
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs text-zinc-400">
                 <span>Markdown (encrypted before leaving browser)</span>
-                <span>{countWords(bodyMarkdown)} words</span>
+                <span className="font-mono">{countWords(bodyMarkdown)} words</span>
               </div>
               <textarea
                 rows={12}
@@ -531,9 +657,9 @@ export function JournalPage() {
             </div>
           )}
           {viewTab !== 'write' && (
-            <div className="space-y-1">
-              <span className="text-xs text-stone-400">Safe Preview</span>
-              <div className="min-h-[268px] rounded-lg border border-stone-800 bg-stone-950/70 p-4">
+            <div className="space-y-1.5">
+              <span className="block text-xs text-zinc-400">Safe Preview</span>
+              <div className="min-h-[268px] rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 p-4">
                 <MarkdownPreview content={bodyMarkdown} />
               </div>
             </div>
@@ -541,7 +667,7 @@ export function JournalPage() {
         </div>
 
         <div className="grid gap-3 md:grid-cols-3">
-          <label className="space-y-1 text-xs text-stone-400">
+          <label className="space-y-1 text-xs font-medium text-zinc-400">
             <span>Highlights (one per line)</span>
             <textarea
               rows={3}
@@ -550,7 +676,7 @@ export function JournalPage() {
               className="input-base text-xs"
             />
           </label>
-          <label className="space-y-1 text-xs text-stone-400">
+          <label className="space-y-1 text-xs font-medium text-zinc-400">
             <span>Lowlights (one per line)</span>
             <textarea
               rows={3}
@@ -559,7 +685,7 @@ export function JournalPage() {
               className="input-base text-xs"
             />
           </label>
-          <label className="space-y-1 text-xs text-stone-400">
+          <label className="space-y-1 text-xs font-medium text-zinc-400">
             <span>Gratitude (one per line)</span>
             <textarea
               rows={3}
@@ -571,7 +697,7 @@ export function JournalPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="flex-1 space-y-1 text-xs text-stone-400">
+          <label className="min-w-[200px] flex-1 space-y-1 text-xs font-medium text-zinc-400">
             <span>Tags (comma-separated)</span>
             <input
               value={tagsRaw}
@@ -580,7 +706,7 @@ export function JournalPage() {
               className="input-base text-xs"
             />
           </label>
-          <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-xs text-stone-300">
+          <label className="mt-5 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
             <input
               type="checkbox"
               checked={isBackfilled}
@@ -591,30 +717,36 @@ export function JournalPage() {
           </label>
         </div>
 
-        {feedback && <p className="text-xs text-emerald-300">{feedback}</p>}
-        {error && <p className="text-xs text-rose-300">{error}</p>}
+        {feedback && (
+          <p className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+            {feedback}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            {error}
+          </p>
+        )}
 
-        <div className="flex items-center justify-between gap-2 border-t border-stone-800 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
           {existingEntry ? (
-            <button
-              type="button"
-              onClick={() => void handleDelete()}
+            <ConfirmDeleteButton
+              label="Delete entry"
+              ariaLabel="Delete weekly journal entry"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 px-3 py-2 text-xs text-rose-300 hover:bg-rose-500/10"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete entry
-            </button>
+              onConfirm={handleDelete}
+            />
           ) : (
-            <span />
+            <span className="text-[11px] text-zinc-500">Tip: Press Ctrl/Cmd + S to save</span>
           )}
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-emerald-500 px-5 py-2 text-sm font-medium text-stone-950 hover:bg-emerald-400 disabled:opacity-60"
-          >
-            {saving ? 'Encrypting & saving…' : 'Save weekly entry'}
-          </button>
+          <div className="flex items-center gap-3">
+            {existingEntry && (
+              <span className="hidden text-[11px] text-zinc-500 sm:inline">Ctrl/Cmd + S</span>
+            )}
+            <button type="submit" disabled={saving} className="btn-primary px-5 py-2">
+              {saving ? 'Encrypting & saving…' : 'Save weekly entry'}
+            </button>
+          </div>
         </div>
       </form>
     </div>

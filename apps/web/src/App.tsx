@@ -21,7 +21,7 @@ function AppRoutes() {
 
   if (status === 'booting') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-950 text-sm text-stone-400">
+      <div className="bg-app-backdrop flex min-h-screen items-center justify-center text-sm text-zinc-400">
         Restoring session…
       </div>
     );

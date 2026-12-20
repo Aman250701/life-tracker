@@ -48,28 +48,28 @@ export function VaultUnlockPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-950 px-5 py-12 text-stone-100">
-      <div className="w-full max-w-md space-y-6">
+    <div className="bg-app-backdrop flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+      <div className="animate-modal-in w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-stone-800 bg-stone-900 text-amber-300">
-            <KeyRound className="h-5 w-5" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-600/10 text-amber-300 ring-1 ring-amber-400/30">
+            <KeyRound className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-stone-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
             Vault locked
           </h1>
-          <p className="text-sm text-stone-400">
-            Signed in as <span className="text-stone-200">@{me?.username}</span>. Enter your
+          <p className="text-sm text-zinc-400">
+            Signed in as <span className="text-zinc-200">@{me?.username}</span>. Enter your
             Vault Passphrase to decrypt keys in RAM.
           </p>
         </div>
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="space-y-4 rounded-2xl border border-stone-800 bg-stone-900/60 p-6"
+          className="card-surface space-y-4 p-6"
         >
           {mode === 'passphrase' ? (
             <div className="space-y-1.5">
-              <label htmlFor="unlockPw" className="block text-xs font-medium text-stone-300">
+              <label htmlFor="unlockPw" className="block text-xs font-medium text-zinc-300">
                 Vault Passphrase
               </label>
               <input
@@ -79,14 +79,14 @@ export function VaultUnlockPage() {
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
                 placeholder="Enter your Vault Passphrase"
-                className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 outline-none focus:border-emerald-500/70"
+                className="input-base py-2.5"
                 required
               />
             </div>
           ) : (
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <label htmlFor="recoveryInput" className="block text-xs font-medium text-stone-300">
+                <label htmlFor="recoveryInput" className="block text-xs font-medium text-zinc-300">
                   Recovery Key
                 </label>
                 <textarea
@@ -95,12 +95,12 @@ export function VaultUnlockPage() {
                   value={recoveryKey}
                   onChange={(e) => setRecoveryKey(e.target.value)}
                   placeholder="XXXX-XXXX-XXXX-..."
-                  className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2 font-mono text-xs text-stone-100 placeholder-stone-500 outline-none focus:border-emerald-500/70"
+                  className="input-base font-mono text-xs"
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="newPassphrase" className="block text-xs font-medium text-stone-300">
+                <label htmlFor="newPassphrase" className="block text-xs font-medium text-zinc-300">
                   New Vault Passphrase
                 </label>
                 <input
@@ -109,12 +109,12 @@ export function VaultUnlockPage() {
                   value={newPassphrase}
                   onChange={(e) => setNewPassphrase(e.target.value)}
                   placeholder="At least 12 characters"
-                  className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                  className="input-base py-2.5"
                   required
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="confirmNewPw" className="block text-xs font-medium text-stone-300">
+                <label htmlFor="confirmNewPw" className="block text-xs font-medium text-zinc-300">
                   Confirm new Vault Passphrase
                 </label>
                 <input
@@ -123,7 +123,7 @@ export function VaultUnlockPage() {
                   value={confirmNew}
                   onChange={(e) => setConfirmNew(e.target.value)}
                   placeholder="Repeat new Vault Passphrase"
-                  className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 outline-none focus:border-emerald-500/70"
+                  className="input-base py-2.5"
                   required
                 />
               </div>
@@ -139,11 +139,7 @@ export function VaultUnlockPage() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-emerald-400 disabled:opacity-60"
-          >
+          <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
             <LockOpen className="h-4 w-4" />
             {submitting
               ? 'Deriving key in browser…'
@@ -152,7 +148,7 @@ export function VaultUnlockPage() {
                 : 'Recover & set new passphrase'}
           </button>
 
-          <div className="flex items-center justify-between border-t border-stone-800 pt-4 text-xs">
+          <div className="flex items-center justify-between border-t border-white/[0.07] pt-4 text-xs">
             <button
               type="button"
               onClick={() => {
@@ -166,7 +162,7 @@ export function VaultUnlockPage() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1 text-stone-400 hover:text-stone-200"
+              className="inline-flex items-center gap-1 text-zinc-400 transition hover:text-zinc-200"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out

@@ -1,10 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Check, Flame, Plus, Trash2, X } from 'lucide-react';
+import { Check, Flame, Plus } from 'lucide-react';
 import {
   daysInMonth,
   getTodayIsoDate,
   type HabitFrequencyType,
 } from '@life-tracker/contracts';
+import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
+import { ModalDialog } from '../components/ModalDialog';
 import { COLOR_PALETTE, resolvePalette } from '../components/color-palette';
 import {
   useData,
@@ -38,6 +40,12 @@ function computeStreak(
   return streak;
 }
 
+function isWeekendIsoDate(ymd: string): boolean {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const dow = new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay();
+  return dow === 0 || dow === 6;
+}
+
 export function HabitsPage() {
   const { habits, habitLogs, saveHabit, deleteHabit, setHabitLog } = useData();
   const today = getTodayIsoDate();
@@ -52,6 +60,7 @@ export function HabitsPage() {
   const [color, setColor] = useState(COLOR_PALETTE[0]!.hex);
   const [lifeArea, setLifeArea] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const logsByKey = useMemo(() => {
     const map = new Map<string, DecryptedHabitLog>();
@@ -66,9 +75,16 @@ export function HabitsPage() {
     const total = daysInMonth(y!, m!);
     return Array.from({ length: total }, (_, i) => {
       const d = String(i + 1).padStart(2, '0');
-      return `${monthKey}-${d}`;
+      const ymd = `${monthKey}-${d}`;
+      return { ymd, dayNum: i + 1, isWeekend: isWeekendIsoDate(ymd) };
     });
   }, [monthKey]);
+
+  const elapsedDaysInMonth = useMemo(() => {
+    if (monthKey > today.slice(0, 7)) return 0;
+    if (monthKey < today.slice(0, 7)) return monthDays.length;
+    return Number(today.slice(8, 10));
+  }, [monthKey, today, monthDays.length]);
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.isArchived), [habits]);
 
@@ -79,6 +95,7 @@ export function HabitsPage() {
     setFrequencyType('daily');
     setColor(COLOR_PALETTE[0]!.hex);
     setLifeArea('');
+    setError(null);
     setModalOpen(true);
   }
 
@@ -89,11 +106,13 @@ export function HabitsPage() {
     setFrequencyType(habit.payload.frequencyType);
     setColor(habit.payload.color);
     setLifeArea(habit.payload.lifeArea ?? '');
+    setError(null);
     setModalOpen(true);
   }
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
+    setError(null);
     setBusy(true);
     try {
       await saveHabit({
@@ -112,6 +131,8 @@ export function HabitsPage() {
         },
       });
       setModalOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save habit');
     } finally {
       setBusy(false);
     }
@@ -136,32 +157,29 @@ export function HabitsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 md:px-8">
+    <div className="animate-fade-in mx-auto flex max-w-6xl flex-col gap-6 px-4 py-7 md:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] text-emerald-300 uppercase">
+          <p className="text-[11px] font-medium tracking-[0.18em] text-emerald-300/90 uppercase">
             Plan · Consistency Heatmap
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-50">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-50">
             Habits
           </h1>
-          <p className="mt-0.5 text-sm text-stone-400">
+          <p className="mt-0.5 text-sm text-zinc-400">
             Encrypted daily check-ins and streaks synced cleanly across sessions.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <input
+            aria-label="Select month"
             type="month"
             value={monthKey}
             onChange={(e) => setMonthKey(e.target.value)}
             className="input-base max-w-[155px] text-xs"
           />
-          <button
-            type="button"
-            onClick={openNew}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-medium text-stone-950 hover:bg-emerald-400"
-          >
+          <button type="button" onClick={openNew} className="btn-primary">
             <Plus className="h-3.5 w-3.5" />
             New habit
           </button>
@@ -169,73 +187,105 @@ export function HabitsPage() {
       </header>
 
       {activeHabits.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-stone-800 bg-stone-900/30 p-10 text-center">
-          <p className="text-sm text-stone-300">No habits yet.</p>
-          <p className="mt-1 text-xs text-stone-500">
+        <div className="card-surface border-dashed p-10 text-center">
+          <Flame className="mx-auto h-7 w-7 text-zinc-600" />
+          <p className="mt-3 text-sm text-zinc-300">No habits yet.</p>
+          <p className="mt-1 text-xs text-zinc-500">
             Add daily routines (Workout, Reading, Meditation, Coding…) to track streaks.
           </p>
+          <button type="button" onClick={openNew} className="btn-secondary mt-4">
+            <Plus className="h-3.5 w-3.5" /> Add first habit
+          </button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-stone-800 bg-stone-900/40 p-4">
-          <table className="w-full min-w-[780px] border-collapse">
+        <div className="card-surface overflow-x-auto p-4">
+          <table className="w-full min-w-[880px] border-separate border-spacing-0">
             <thead>
               <tr>
-                <th className="w-48 pb-3 text-left text-xs font-medium text-stone-400">
+                <th className="sticky left-0 z-10 w-44 min-w-[11rem] border-b border-white/[0.06] bg-[#14171c] pb-3 pr-3 text-left text-xs font-medium text-zinc-400">
                   Habit
                 </th>
-                <th className="w-16 pb-3 text-center text-xs font-medium text-stone-400">
+                <th className="sticky left-44 z-10 w-16 min-w-[4rem] border-b border-white/[0.06] bg-[#14171c] pb-3 text-center text-xs font-medium text-zinc-400">
                   Streak
+                </th>
+                <th className="sticky left-60 z-10 w-14 min-w-[3.5rem] border-b border-r border-white/[0.06] bg-[#14171c] pb-3 pr-2 text-center text-xs font-medium text-zinc-400">
+                  Rate
                 </th>
                 {monthDays.map((day) => (
                   <th
-                    key={day}
-                    className={`pb-3 text-center font-mono text-[10px] ${
-                      day === today ? 'font-bold text-emerald-300' : 'text-stone-500'
-                    }`}
+                    key={day.ymd}
+                    className={`border-b border-white/[0.06] pb-3 text-center font-mono text-[10px] ${
+                      day.isWeekend ? 'bg-white/[0.025]' : ''
+                    } ${day.ymd === today ? 'text-emerald-300' : 'text-zinc-500'}`}
                   >
-                    {Number(day.slice(8))}
+                    <span
+                      className={
+                        day.ymd === today
+                          ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 font-bold text-emerald-300 ring-1 ring-emerald-400/40'
+                          : ''
+                      }
+                    >
+                      {day.dayNum}
+                    </span>
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-800/70">
+            <tbody>
               {activeHabits.map((habit) => {
                 const palette = resolvePalette(habit.payload.color);
                 const streak = computeStreak(habit.id, logsByKey, today);
+                const doneCount = monthDays.filter(
+                  (d) => logsByKey.get(`${habit.id}:${d.ymd}`)?.payload.status === 'done',
+                ).length;
+                const pct =
+                  elapsedDaysInMonth > 0
+                    ? Math.min(100, Math.round((doneCount / elapsedDaysInMonth) * 100))
+                    : null;
+
                 return (
-                  <tr key={habit.id}>
-                    <td className="py-3 pr-3">
+                  <tr key={habit.id} className="group">
+                    <td className="sticky left-0 z-10 w-44 min-w-[11rem] border-b border-white/[0.05] bg-[#14171c] py-2.5 pr-3">
                       <button
                         type="button"
                         onClick={() => openEdit(habit)}
-                        className="flex items-center gap-2 text-left text-sm font-medium text-stone-100 hover:text-emerald-300"
+                        className="flex max-w-full items-center gap-2 text-left text-sm font-medium text-zinc-100 transition hover:text-emerald-300"
                       >
-                        <span className={`h-2.5 w-2.5 rounded-full ${palette.dotClass}`} />
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${palette.dotClass}`} />
                         <span className="truncate">{habit.payload.name}</span>
                       </button>
                     </td>
-                    <td className="py-3 text-center">
+                    <td className="sticky left-44 z-10 w-16 min-w-[4rem] border-b border-white/[0.05] bg-[#14171c] py-2.5 text-center">
                       <span className="inline-flex items-center gap-1 font-mono text-xs text-amber-300">
                         <Flame className="h-3.5 w-3.5" />
                         {streak}
                       </span>
                     </td>
+                    <td className="sticky left-60 z-10 w-14 min-w-[3.5rem] border-b border-r border-white/[0.05] bg-[#14171c] py-2.5 pr-2 text-center font-mono text-[11px] tabular-nums text-zinc-300">
+                      {pct === null ? '—' : `${pct}%`}
+                    </td>
                     {monthDays.map((day) => {
-                      const log = logsByKey.get(`${habit.id}:${day}`);
+                      const log = logsByKey.get(`${habit.id}:${day.ymd}`);
                       const done = log?.payload.status === 'done';
                       return (
-                        <td key={day} className="px-0.5 py-2 text-center">
+                        <td
+                          key={day.ymd}
+                          className={`border-b border-white/[0.05] px-0.5 py-2 text-center ${
+                            day.isWeekend ? 'bg-white/[0.025]' : ''
+                          }`}
+                        >
                           <button
                             type="button"
-                            aria-label={`${habit.payload.name} on ${day}`}
-                            disabled={togglingKey === `${habit.id}:${day}`}
-                            onClick={() => void toggleDay(habit.id, day)}
+                            aria-pressed={done}
+                            aria-label={`${habit.payload.name} on ${day.ymd}`}
+                            disabled={togglingKey === `${habit.id}:${day.ymd}`}
+                            onClick={() => void toggleDay(habit.id, day.ymd)}
                             className={`mx-auto flex h-5 w-5 items-center justify-center rounded-[4px] border transition ${
                               done
-                                ? `${palette.cellClass} text-stone-50`
-                                : day === today
-                                  ? 'border-emerald-500/50 bg-stone-900 hover:bg-stone-800'
-                                  : 'border-stone-800 bg-stone-950 hover:border-stone-600'
+                                ? `${palette.cellClass} text-zinc-50`
+                                : day.ymd === today
+                                  ? 'border-emerald-400/55 bg-emerald-500/[0.06] hover:bg-emerald-500/15'
+                                  : 'border-white/[0.09] bg-[#0b0c0e] hover:border-white/25'
                             }`}
                           >
                             {done && <Check className="h-3 w-3" />}
@@ -252,83 +302,82 @@ export function HabitsPage() {
       )}
 
       {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        <ModalDialog
+          title={editing ? 'Edit Habit' : 'New Habit'}
+          subtitle="Encrypted habit definitions and daily logs."
+          icon={<Flame className="h-4 w-4 text-amber-300" />}
+          onClose={() => setModalOpen(false)}
         >
-          <div className="w-full max-w-md rounded-2xl border border-stone-800 bg-stone-900 p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-stone-100">
-                {editing ? 'Edit Habit' : 'New Habit'}
-              </h2>
-              <button type="button" onClick={() => setModalOpen(false)} aria-label="Close">
-                <X className="h-4 w-4 text-stone-400" />
-              </button>
+          <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+            <label className="block space-y-1 text-xs font-medium text-zinc-300">
+              <span>Name</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Read 20 pages" className="input-base" required />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Frequency</span>
+                <select value={frequencyType} onChange={(e) => setFrequencyType(e.target.value as HabitFrequencyType)} className="input-base">
+                  <option value="daily">Daily</option>
+                  <option value="weekly_count">Weekly target</option>
+                  <option value="specific_days">Specific days</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                <span>Life area</span>
+                <input value={lifeArea} onChange={(e) => setLifeArea(e.target.value)} placeholder="Health" className="input-base" />
+              </label>
             </div>
-            <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
-              <label className="block space-y-1 text-xs text-stone-300">
-                <span>Name</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Read 20 pages" className="input-base" required />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Frequency</span>
-                  <select value={frequencyType} onChange={(e) => setFrequencyType(e.target.value as HabitFrequencyType)} className="input-base">
-                    <option value="daily">Daily</option>
-                    <option value="weekly_count">Weekly target</option>
-                    <option value="specific_days">Specific days</option>
-                  </select>
-                </label>
-                <label className="block space-y-1 text-xs text-stone-300">
-                  <span>Life area</span>
-                  <input value={lifeArea} onChange={(e) => setLifeArea(e.target.value)} placeholder="Health" className="input-base" />
-                </label>
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-xs text-stone-300">Color</span>
-                <div className="flex flex-wrap gap-2">
-                  {COLOR_PALETTE.map((option) => (
-                    <button
-                      key={option.hex}
-                      type="button"
-                      onClick={() => setColor(option.hex)}
-                      className={`h-7 w-7 rounded-full ${option.swatchClass} ${
-                        color.toLowerCase() === option.hex
-                          ? 'ring-2 ring-stone-100 ring-offset-2 ring-offset-stone-900'
-                          : 'opacity-70 hover:opacity-100'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-              <label className="block space-y-1 text-xs text-stone-300">
-                <span>Notes (encrypted)</span>
-                <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="input-base" />
-              </label>
-              <div className="flex items-center justify-between pt-2">
-                {editing ? (
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-zinc-300">Color</span>
+              <div className="flex flex-wrap gap-2">
+                {COLOR_PALETTE.map((option) => (
                   <button
+                    key={option.hex}
                     type="button"
-                    onClick={() => void deleteHabit(editing).then(() => setModalOpen(false))}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-3 py-2 text-xs text-rose-300"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <button
-                  type="submit"
+                    aria-label={`Select color ${option.label}`}
+                    onClick={() => setColor(option.hex)}
+                    className={`h-7 w-7 rounded-full transition ${option.swatchClass} ${
+                      color.toLowerCase() === option.hex
+                        ? 'ring-2 ring-zinc-100 ring-offset-2 ring-offset-[#12151a]'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+            <label className="block space-y-1 text-xs font-medium text-zinc-300">
+              <span>Notes (encrypted)</span>
+              <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} className="input-base" />
+            </label>
+            {error && (
+              <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {error}
+              </p>
+            )}
+            <div className="flex items-center justify-between border-t border-white/[0.07] pt-3">
+              {editing ? (
+                <ConfirmDeleteButton
                   disabled={busy}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-medium text-stone-950 hover:bg-emerald-400"
-                >
+                  ariaLabel={`Delete habit ${editing.payload.name}`}
+                  onConfirm={async () => {
+                    await deleteHabit(editing);
+                    setModalOpen(false);
+                  }}
+                />
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setModalOpen(false)} className="btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" disabled={busy} className="btn-primary">
                   {busy ? 'Encrypting…' : 'Save habit'}
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+          </form>
+        </ModalDialog>
       )}
     </div>
   );

@@ -63,16 +63,16 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-950 px-5 py-12 text-stone-100">
-      <div className="w-full max-w-md space-y-6">
+    <div className="bg-app-backdrop flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+      <div className="animate-modal-in w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-stone-800 bg-stone-900 text-emerald-300">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/20 to-emerald-600/10 text-emerald-300 ring-1 ring-emerald-400/30">
+            <ShieldCheck className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-stone-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
             {isSignup ? 'Create your Life Tracker account' : 'Sign in to Life Tracker'}
           </h1>
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-zinc-400">
             {isSignup
               ? 'Your login password is separate from your zero-knowledge Vault Passphrase.'
               : 'Zero-knowledge personal Life Operating System.'}
@@ -81,10 +81,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className="space-y-4 rounded-2xl border border-stone-800 bg-stone-900/60 p-6 shadow-xl shadow-black/30"
+          className="card-surface space-y-4 p-6"
         >
           <div className="space-y-1.5">
-            <label htmlFor="username" className="block text-xs font-medium text-stone-300">
+            <label htmlFor="username" className="block text-xs font-medium text-zinc-300">
               Username
             </label>
             <input
@@ -94,13 +94,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="e.g. aman"
-              className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 outline-none transition focus:border-emerald-500/70"
+              className="input-base py-2.5"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="password" className="block text-xs font-medium text-stone-300">
+            <label htmlFor="password" className="block text-xs font-medium text-zinc-300">
               Password
             </label>
             <div className="relative">
@@ -111,14 +111,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={isSignup ? 'At least 10 characters' : 'Your account password'}
-                className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 pr-10 text-sm text-stone-100 placeholder-stone-500 outline-none transition focus:border-emerald-500/70"
+                className="input-base py-2.5 pr-10"
                 required
               />
               <button
                 type="button"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute inset-y-0 right-2.5 flex items-center text-stone-400 hover:text-stone-200"
+                className="absolute inset-y-0 right-2.5 flex items-center text-zinc-400 transition hover:text-zinc-200"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -129,7 +129,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             <div className="space-y-1.5">
               <label
                 htmlFor="confirmPassword"
-                className="block text-xs font-medium text-stone-300"
+                className="block text-xs font-medium text-zinc-300"
               >
                 Confirm password
               </label>
@@ -140,7 +140,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Repeat account password"
-                className="w-full rounded-lg border border-stone-700 bg-stone-950 px-3.5 py-2.5 text-sm text-stone-100 placeholder-stone-500 outline-none transition focus:border-emerald-500/70"
+                className="input-base py-2.5"
                 required
               />
             </div>
@@ -155,11 +155,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-medium text-stone-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
             <Lock className="h-4 w-4" />
             {submitting
               ? isSignup
@@ -170,7 +166,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                 : 'Sign in'}
           </button>
 
-          <div className="border-t border-stone-800 pt-4 text-center text-xs text-stone-400">
+          <div className="border-t border-white/[0.07] pt-4 text-center text-xs text-zinc-400">
             {isSignup ? (
               <>
                 Already have an account?{' '}
@@ -189,7 +185,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           </div>
         </form>
 
-        <p className="text-center text-xs text-stone-500">
+        <p className="text-center text-xs text-zinc-500">
           OAuth sign-in (Google / GitHub) is planned for a future milestone and will link to this
           same account.
         </p>

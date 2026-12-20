@@ -105,19 +105,29 @@ const GridRowView = memo(function GridRowView({
   return (
     <div
       className={
-        zoom === 'year' ? 'flex flex-col gap-3' : 'flex items-center gap-1.5'
+        zoom === 'year'
+          ? 'flex flex-col gap-3'
+          : `flex items-center gap-1.5 ${
+              zoom === 'life' && row.rowIndex > 0 && row.rowIndex % 10 === 0
+                ? 'mt-2.5'
+                : ''
+            }`
       }
     >
       <div
         className={
           zoom === 'year'
-            ? 'font-mono text-xs font-medium text-stone-300'
-            : 'w-10 shrink-0 pr-1 text-right font-mono text-[10px] leading-none text-stone-500 select-none'
+            ? 'font-mono text-xs font-medium text-zinc-300'
+            : `w-10 shrink-0 pr-1.5 text-right font-mono text-[10px] leading-none select-none ${
+                zoom === 'life' && row.age % 10 === 0
+                  ? 'font-semibold text-zinc-300'
+                  : zoom === 'life' && row.age % 5 === 0
+                    ? 'text-zinc-500'
+                    : 'text-zinc-700'
+              }`
         }
       >
-        {zoom === 'life' && row.age % 5 !== 0 ? (
-          <span className="opacity-30">{row.label}</span>
-        ) : zoom === 'year' ? (
+        {zoom === 'year' ? (
           <span>
             {row.sublabel} · Age {row.age}
           </span>
@@ -132,16 +142,16 @@ const GridRowView = memo(function GridRowView({
           const eraPalette = meta?.era ? resolvePalette(meta.era.payload.color) : null;
           const isSelected = selectedCol === cell.colIndex;
 
-          let tone = 'bg-stone-900 border-stone-800/80';
+          let tone = 'bg-white/[0.04] border-white/[0.06]';
           if (cell.state === 'pre_birth') {
-            tone = 'bg-transparent border-stone-900';
+            tone = 'bg-transparent border-white/[0.03]';
           } else if (overlay === 'journaled') {
             if (meta?.journal) {
-              tone = 'bg-emerald-500/60 border-emerald-300/70';
+              tone = 'bg-emerald-500/65 border-emerald-300/75';
             } else if (cell.state === 'past') {
-              tone = 'bg-stone-800/90 border-stone-700/80';
+              tone = 'bg-zinc-800/90 border-zinc-700/70';
             } else if (cell.state === 'current') {
-              tone = 'bg-stone-700 border-emerald-300';
+              tone = 'bg-zinc-700 border-emerald-300';
             }
           } else if (overlay === 'mood') {
             const mood = meta?.journal?.payload.moodScore;
@@ -150,7 +160,7 @@ const GridRowView = memo(function GridRowView({
             } else if (meta?.journal) {
               tone = 'bg-sky-500/35 border-sky-400/50';
             } else if (cell.state === 'past') {
-              tone = 'bg-stone-800/80 border-stone-700/60';
+              tone = 'bg-zinc-800/80 border-zinc-700/60';
             }
           } else if (eraPalette) {
             tone =
@@ -158,7 +168,7 @@ const GridRowView = memo(function GridRowView({
                 ? `${eraPalette.cellClass} opacity-45`
                 : eraPalette.cellClass;
           } else if (cell.state === 'past') {
-            tone = 'bg-stone-700/85 border-stone-600/80';
+            tone = 'bg-zinc-700/80 border-zinc-600/70';
           } else if (cell.state === 'current') {
             tone = 'bg-emerald-400 border-emerald-200';
           }
@@ -169,13 +179,13 @@ const GridRowView = memo(function GridRowView({
               type="button"
               data-cell-id={cell.id}
               aria-label={`Week ${cell.weekInRow}, ${cell.startDate} to ${cell.endDate}`}
-              className={`relative border outline-none hover:z-10 hover:outline hover:outline-1 hover:outline-stone-200/90 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${cellSize} ${tone} ${
+              className={`relative border outline-none hover:z-10 hover:outline hover:outline-1 hover:outline-zinc-200/90 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${cellSize} ${tone} ${
                 cell.state === 'current'
-                  ? 'ring-2 ring-emerald-300 ring-offset-1 ring-offset-stone-950'
+                  ? 'ring-2 ring-emerald-300 ring-offset-1 ring-offset-[#0b0c0e]'
                   : ''
               } ${
                 isSelected
-                  ? 'z-10 ring-2 ring-stone-100 ring-offset-1 ring-offset-stone-950'
+                  ? 'z-10 ring-2 ring-zinc-100 ring-offset-1 ring-offset-[#0b0c0e]'
                   : ''
               }`}
             >
@@ -191,7 +201,7 @@ const GridRowView = memo(function GridRowView({
                 />
               )}
               {zoom === 'year' && !hasMilestone && (
-                <span className="pointer-events-none font-mono text-stone-300/80">
+                <span className="pointer-events-none font-mono text-zinc-200/85">
                   {cell.weekInRow}
                 </span>
               )}
@@ -206,13 +216,15 @@ const GridRowView = memo(function GridRowView({
 const GridHoverBar = memo(function GridHoverBar({
   cell,
   meta,
+  overlay,
 }: {
   cell: LifeWeekCell | null;
   meta: CellMeta | undefined;
+  overlay: OverlayMode;
 }) {
   return (
-    <div className="flex h-9 items-center justify-between gap-3 overflow-hidden rounded-lg border border-stone-800/80 bg-stone-900/40 px-3.5 text-xs">
-      <div className="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap text-stone-300">
+    <div className="card-surface flex h-9 items-center justify-between gap-3 overflow-hidden px-3.5 text-xs">
+      <div className="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap text-zinc-300">
         {cell ? (
           <>
             <span className="font-mono text-emerald-300">
@@ -221,9 +233,9 @@ const GridHoverBar = memo(function GridHoverBar({
             <span>
               Age {cell.age} · Wk {cell.weekInRow}
             </span>
-            <span className="font-mono text-stone-400">{cell.primaryIsoWeek}</span>
+            <span className="font-mono text-zinc-400">{cell.primaryIsoWeek}</span>
             {meta?.era && (
-              <span className="truncate text-stone-200">
+              <span className="truncate text-zinc-200">
                 Era: <strong>{meta.era.payload.title}</strong>
               </span>
             )}
@@ -240,21 +252,46 @@ const GridHoverBar = memo(function GridHoverBar({
             )}
           </>
         ) : (
-          <span className="text-stone-500">
+          <span className="text-zinc-500">
             Hover any week to inspect · Click a week to open the drawer.
           </span>
         )}
       </div>
-      <div className="hidden shrink-0 items-center gap-3 text-[11px] text-stone-500 sm:flex">
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-stone-700" /> Past
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" /> Now
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-300" /> Milestone
-        </span>
+      <div className="hidden shrink-0 items-center gap-3 text-[11px] text-zinc-500 sm:flex">
+        {overlay === 'journaled' ? (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-500/70" /> Journaled
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-zinc-800" /> Empty
+            </span>
+          </>
+        ) : overlay === 'mood' ? (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-rose-500/75" /> Low
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-amber-400/70" /> Okay
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400/80" /> Great
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-zinc-700" /> Past
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" /> Now
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-300" /> Milestone
+            </span>
+          </>
+        )}
       </div>
     </div>
   );
@@ -305,6 +342,17 @@ export function LifeGridPage() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedCell) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !eraModalState.open && !milestoneModalState.open) {
+        setSelectedCell(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedCell, eraModalState.open, milestoneModalState.open]);
 
   const activeMode: GridMode = modeOverride ?? profile?.gridMode ?? 'birthday_52';
 
@@ -438,31 +486,28 @@ export function LifeGridPage() {
 
   if (!profile?.birthDate || !grid || !stats) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-14">
-        <div className="rounded-2xl border border-stone-800 bg-stone-900/60 p-8">
-          <h1 className="text-xl font-semibold text-stone-50">
+      <div className="animate-fade-in mx-auto flex max-w-xl flex-col gap-6 px-4 py-14">
+        <div className="card-surface p-8">
+          <h1 className="text-xl font-semibold text-zinc-50">
             Set your birth date to draw your Life Grid
           </h1>
-          <p className="mt-2 text-sm text-stone-400">
+          <p className="mt-2 text-sm text-zinc-400">
             Your birth date is encrypted client-side in your browser before being stored in NeonDB.
           </p>
           <form onSubmit={(e) => void handleSaveBirthDate(e)} className="mt-6 flex flex-wrap gap-3">
             <input
+              aria-label="Birth date"
               type="date"
               value={birthDraft}
               onChange={(e) => setBirthDraft(e.target.value)}
               className="input-base max-w-[220px]"
               required
             />
-            <button
-              type="submit"
-              disabled={savingBirth}
-              className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-stone-950 hover:bg-emerald-400 disabled:opacity-60"
-            >
+            <button type="submit" disabled={savingBirth} className="btn-primary">
               {savingBirth ? 'Encrypting…' : 'Create my Life Grid'}
             </button>
           </form>
-          {birthError && <p className="mt-2 text-xs text-rose-300">{birthError}</p>}
+          {birthError && <p role="alert" className="mt-2 text-xs text-rose-300">{birthError}</p>}
         </div>
       </div>
     );
@@ -474,22 +519,22 @@ export function LifeGridPage() {
   const maxYear = birthYear + profile.horizonYears - 1;
 
   return (
-    <div className="relative flex flex-col gap-5 px-4 py-6 md:px-8">
+    <div className="animate-fade-in relative flex flex-col gap-5 px-4 py-6 md:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] text-emerald-300 uppercase">
+          <p className="text-[11px] font-medium tracking-[0.18em] text-emerald-300/90 uppercase">
             Birth to {profile.horizonYears}-Year Horizon
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-stone-50">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-50">
             Life in Weeks
           </h1>
-          <p className="mt-0.5 text-sm tabular-nums text-stone-400">
+          <p className="mt-0.5 text-sm tabular-nums text-zinc-400">
             Age {stats.currentAgeYears} ·{' '}
-            <strong className="font-medium text-stone-200">
+            <strong className="font-medium text-zinc-200">
               {stats.weeksLived.toLocaleString()}
             </strong>{' '}
             lived ·{' '}
-            <strong className="font-medium text-stone-200">
+            <strong className="font-medium text-zinc-200">
               {stats.weeksRemaining.toLocaleString()}
             </strong>{' '}
             ahead · {stats.percentLived}%
@@ -500,7 +545,7 @@ export function LifeGridPage() {
           <button
             type="button"
             onClick={() => setEraModalState({ open: true, editing: null })}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-700 bg-stone-900 px-3 py-1.5 text-xs font-medium text-stone-200 hover:border-stone-500"
+            className="btn-secondary"
           >
             <Layers className="h-3.5 w-3.5 text-emerald-300" />
             Add Era
@@ -515,7 +560,7 @@ export function LifeGridPage() {
                 defaultPeriodKey: stats.currentIsoWeek,
               })
             }
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-medium text-stone-950 hover:bg-emerald-400"
+            className="btn-primary"
           >
             <Flag className="h-3.5 w-3.5" />
             Add Milestone
@@ -523,9 +568,9 @@ export function LifeGridPage() {
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-900/50 p-3">
+      <div className="card-surface flex flex-wrap items-center justify-between gap-3 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+          <div className="segmented-track text-xs">
             {(['life', 'decade', 'year'] as ZoomMode[]).map((z) => (
               <button
                 key={z}
@@ -533,8 +578,8 @@ export function LifeGridPage() {
                 onClick={() => setZoom(z)}
                 className={`rounded-md px-2.5 py-1 capitalize transition ${
                   zoom === z
-                    ? 'bg-stone-800 font-medium text-stone-100'
-                    : 'text-stone-400 hover:text-stone-200'
+                    ? 'bg-white/[0.1] font-medium text-zinc-100'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {z}
@@ -546,22 +591,24 @@ export function LifeGridPage() {
             <div className="flex items-center gap-1.5 text-xs">
               <button
                 type="button"
+                aria-label={zoom === 'decade' ? 'Previous decade' : 'Previous year'}
                 onClick={() =>
                   setFocusYear((y) => Math.max(birthYear, y - (zoom === 'decade' ? 10 : 1)))
                 }
-                className="rounded border border-stone-700 px-2 py-1 text-stone-300 hover:border-stone-500"
+                className="btn-secondary px-2 py-1 text-xs"
               >
                 ←
               </button>
-              <span className="min-w-[78px] text-center font-mono text-stone-200">
+              <span className="min-w-[78px] text-center font-mono text-zinc-200">
                 {zoom === 'decade' ? `${Math.floor(focusYear / 10) * 10}s` : focusYear}
               </span>
               <button
                 type="button"
+                aria-label={zoom === 'decade' ? 'Next decade' : 'Next year'}
                 onClick={() =>
                   setFocusYear((y) => Math.min(maxYear, y + (zoom === 'decade' ? 10 : 1)))
                 }
-                className="rounded border border-stone-700 px-2 py-1 text-stone-300 hover:border-stone-500"
+                className="btn-secondary px-2 py-1 text-xs"
               >
                 →
               </button>
@@ -570,7 +617,7 @@ export function LifeGridPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+          <div className="segmented-track text-xs">
             {(['eras', 'journaled', 'mood'] as OverlayMode[]).map((ov) => (
               <button
                 key={ov}
@@ -579,7 +626,7 @@ export function LifeGridPage() {
                 className={`rounded-md px-2.5 py-1 capitalize transition ${
                   overlay === ov
                     ? 'bg-emerald-500/20 font-medium text-emerald-200'
-                    : 'text-stone-400 hover:text-stone-200'
+                    : 'text-zinc-400 hover:text-zinc-200'
                 }`}
               >
                 {ov}
@@ -587,14 +634,14 @@ export function LifeGridPage() {
             ))}
           </div>
 
-          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+          <div className="segmented-track text-xs">
             <button
               type="button"
               onClick={() => setModeOverride('birthday_52')}
               className={`rounded-md px-2.5 py-1 transition ${
                 activeMode === 'birthday_52'
-                  ? 'bg-stone-800 font-medium text-stone-100'
-                  : 'text-stone-400 hover:text-stone-200'
+                  ? 'bg-white/[0.1] font-medium text-zinc-100'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               Birthday 52-wk
@@ -604,8 +651,8 @@ export function LifeGridPage() {
               onClick={() => setModeOverride('iso_calendar')}
               className={`rounded-md px-2.5 py-1 transition ${
                 activeMode === 'iso_calendar'
-                  ? 'bg-stone-800 font-medium text-stone-100'
-                  : 'text-stone-400 hover:text-stone-200'
+                  ? 'bg-white/[0.1] font-medium text-zinc-100'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               ISO Calendar
@@ -639,10 +686,11 @@ export function LifeGridPage() {
       <GridHoverBar
         cell={activeHover}
         meta={activeHover ? cellMetaById.get(activeHover.id) : undefined}
+        overlay={overlay}
       />
 
       <div
-        className="overflow-x-auto rounded-2xl border border-stone-800 bg-stone-950 p-4 [contain:layout_style_paint]"
+        className="card-surface overflow-x-auto p-5 [contain:layout_style_paint]"
         onMouseMove={handleGridMouseMove}
         onClick={handleGridClick}
         onMouseLeave={() => {
@@ -651,6 +699,32 @@ export function LifeGridPage() {
         }}
       >
         <div className="inline-flex flex-col gap-[3px]">
+          {zoom !== 'year' && (
+            <div className="mb-1 flex items-center gap-1.5 select-none">
+              <div className="w-10 shrink-0 pr-1.5 text-right font-mono text-[9px] text-zinc-600">
+                WK
+              </div>
+              <div
+                className="grid gap-[3px]"
+                style={{ gridTemplateColumns: `repeat(${grid.maxCols}, minmax(0, auto))` }}
+              >
+                {Array.from({ length: grid.maxCols }, (_, idx) => {
+                  const wk = idx + 1;
+                  const showTick = wk === 1 || wk === 13 || wk === 26 || wk === 39 || wk === grid.maxCols;
+                  return (
+                    <span
+                      key={wk}
+                      className={`text-center font-mono text-[9px] leading-none text-zinc-500 ${
+                        zoom === 'decade' ? 'w-4' : 'w-[11px]'
+                      }`}
+                    >
+                      {showTick ? wk : ''}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {visibleRows.map((row) => (
             <GridRowView
               key={row.rowIndex}
@@ -670,16 +744,21 @@ export function LifeGridPage() {
       </div>
 
       {selectedCell && (
-        <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-stone-800 bg-stone-950 shadow-2xl">
-          <div className="flex items-start justify-between border-b border-stone-800 p-5">
+        <>
+          <div
+            className="animate-fade-in fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] lg:hidden"
+            onClick={() => setSelectedCell(null)}
+          />
+          <aside className="animate-drawer-in fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-white/10 bg-[#0e1014]/98 shadow-2xl shadow-black/60 backdrop-blur-md">
+          <div className="flex items-start justify-between border-b border-white/[0.07] p-5">
             <div>
               <p className="font-mono text-xs text-emerald-300">
                 {selectedCell.primaryIsoWeek} · {selectedCell.state.toUpperCase()}
               </p>
-              <h2 className="mt-1 text-lg font-semibold text-stone-50">
+              <h2 className="mt-1 text-lg font-semibold text-zinc-50">
                 {selectedCell.startDate} to {selectedCell.endDate}
               </h2>
-              <p className="text-xs text-stone-400">
+              <p className="text-xs text-zinc-400">
                 Age {selectedCell.age} · Week {selectedCell.weekInRow}
                 {selectedCell.overlappingIsoWeeks.length > 1
                   ? ` · Overlaps ${selectedCell.overlappingIsoWeeks.join(', ')}`
@@ -690,7 +769,7 @@ export function LifeGridPage() {
               type="button"
               onClick={() => setSelectedCell(null)}
               aria-label="Close inspector"
-              className="rounded-md p-1.5 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+              className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/[0.08] hover:text-zinc-100"
             >
               <X className="h-4 w-4" />
             </button>
@@ -699,7 +778,7 @@ export function LifeGridPage() {
           <div className="flex-1 space-y-6 overflow-y-auto p-5">
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
+                <h3 className="text-[11px] font-semibold tracking-[0.12em] text-zinc-400 uppercase">
                   Eras
                 </h3>
                 <button
@@ -717,35 +796,36 @@ export function LifeGridPage() {
                 </button>
               </div>
               {(selectedMeta?.eras.length ?? 0) === 0 ? (
-                <p className="text-xs text-stone-500">No era covers this week yet.</p>
+                <p className="text-xs text-zinc-500">No era covers this week yet.</p>
               ) : (
                 selectedMeta?.eras.map((era) => {
                   const p = resolvePalette(era.payload.color);
                   return (
                     <div
                       key={era.id}
-                      className="flex items-start justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/60 p-3"
+                      className="flex items-start justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <span className={`h-2.5 w-2.5 rounded-full ${p.dotClass}`} />
-                          <span className="text-sm font-medium text-stone-100">
+                          <span className="text-sm font-medium text-zinc-100">
                             {era.payload.title}
                           </span>
                         </div>
-                        <p className="font-mono text-xs text-stone-400">
+                        <p className="font-mono text-xs text-zinc-400">
                           {era.payload.startDate} → {era.payload.endDate ?? 'Present'}
                         </p>
                         {era.payload.description && (
-                          <p className="pt-1 text-xs text-stone-300">
+                          <p className="pt-1 text-xs text-zinc-300">
                             {era.payload.description}
                           </p>
                         )}
                       </div>
                       <button
                         type="button"
+                        aria-label={`Edit era ${era.payload.title}`}
                         onClick={() => setEraModalState({ open: true, editing: era })}
-                        className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                        className="rounded-md p-1.5 text-zinc-400 transition hover:bg-white/[0.08] hover:text-zinc-100"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -757,7 +837,7 @@ export function LifeGridPage() {
 
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
+                <h3 className="text-[11px] font-semibold tracking-[0.12em] text-zinc-400 uppercase">
                   Milestones
                 </h3>
                 <button
@@ -776,36 +856,37 @@ export function LifeGridPage() {
                 </button>
               </div>
               {(selectedMeta?.milestones.length ?? 0) === 0 ? (
-                <p className="text-xs text-stone-500">No milestones pinned here yet.</p>
+                <p className="text-xs text-zinc-500">No milestones pinned here yet.</p>
               ) : (
                 selectedMeta?.milestones.map((ms) => {
                   const p = resolvePalette(ms.payload.color);
                   return (
                     <div
                       key={ms.id}
-                      className="flex items-start justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/60 p-3"
+                      className="flex items-start justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className={`h-2 w-2 rounded-full ${p.dotClass}`} />
-                          <span className="text-sm font-medium text-stone-100">
+                          <span className="text-sm font-medium text-zinc-100">
                             {ms.payload.title}
                           </span>
                         </div>
-                        <p className="text-[11px] text-stone-400">
+                        <p className="text-[11px] text-zinc-400">
                           {ms.payload.category} · Importance {ms.payload.importance}/5 ·{' '}
                           {ms.payload.exactDate ?? ms.periodKey}
                         </p>
                         {ms.payload.description && (
-                          <p className="text-xs text-stone-300">{ms.payload.description}</p>
+                          <p className="text-xs text-zinc-300">{ms.payload.description}</p>
                         )}
                       </div>
                       <button
                         type="button"
+                        aria-label={`Edit milestone ${ms.payload.title}`}
                         onClick={() =>
                           setMilestoneModalState({ open: true, editing: ms })
                         }
-                        className="rounded p-1 text-stone-400 hover:bg-stone-800 hover:text-stone-100"
+                        className="rounded-md p-1.5 text-zinc-400 transition hover:bg-white/[0.08] hover:text-zinc-100"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -815,31 +896,31 @@ export function LifeGridPage() {
               )}
             </section>
 
-            <section className="space-y-2.5 rounded-xl border border-stone-800 bg-stone-900/40 p-4">
+            <section className="card-surface space-y-2.5 p-4">
               <div className="flex items-center justify-between">
-                <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase">
+                <h3 className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-zinc-300 uppercase">
                   <BookOpen className="h-3.5 w-3.5 text-emerald-300" />
                   Weekly Journal
                 </h3>
                 {selectedMeta?.journal?.payload.moodScore && (
-                  <span className="text-[11px] text-stone-400">
+                  <span className="text-[11px] text-zinc-400">
                     Mood {selectedMeta.journal.payload.moodScore}/5
                   </span>
                 )}
               </div>
               {selectedMeta?.journal ? (
                 <div className="space-y-1.5">
-                  <p className="text-sm font-medium text-stone-100">
+                  <p className="text-sm font-medium text-zinc-100">
                     {selectedMeta.journal.payload.title || 'Untitled week'}
                   </p>
-                  <p className="line-clamp-3 text-xs text-stone-400">
+                  <p className="line-clamp-3 text-xs text-zinc-400">
                     {selectedMeta.journal.payload.bodyMarkdown || 'No body text yet.'}
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-zinc-500">
                   No entry recorded for{' '}
-                  <span className="font-mono text-stone-400">
+                  <span className="font-mono text-zinc-400">
                     {selectedCell.primaryIsoWeek}
                   </span>{' '}
                   yet.
@@ -847,7 +928,7 @@ export function LifeGridPage() {
               )}
               <Link
                 to={`/journal/${selectedCell.primaryIsoWeek}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
+                className="btn-secondary border-emerald-500/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 {selectedMeta?.journal ? 'Open journal entry' : 'Write this week'}
@@ -855,6 +936,7 @@ export function LifeGridPage() {
             </section>
           </div>
         </aside>
+        </>
       )}
 
       {eraModalState.open && (
