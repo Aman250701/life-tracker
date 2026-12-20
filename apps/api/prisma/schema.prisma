@@ -1,0 +1,562 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum DatePrecision {
+  EXACT
+  MONTH
+  YEAR
+  DECADE
+  UNKNOWN
+}
+
+enum JournalPeriodType {
+  WEEKLY
+  DAILY
+  AD_HOC
+}
+
+enum GoalGranularity {
+  YEARLY
+  MONTHLY
+  WEEKLY
+  DAILY
+}
+
+enum RetrospectivePeriodType {
+  MONTHLY
+  YEARLY
+}
+
+enum AuditEventType {
+  VAULT_CREATED
+  PASSPHRASE_ROTATED
+  RECOVERY_KEY_ROTATED
+  RECOVERY_USED
+  VMK_REKEY_COMPLETED
+  ENCRYPTED_EXPORT_CREATED
+  PLAINTEXT_EXPORT_CONFIRMED
+  ACCOUNT_DELETE_REQUESTED
+}
+
+// ---------------------------------------------------------------------------
+// Identity, Self-Managed Auth (NeonDB-backed), Vault & Configuration
+// ---------------------------------------------------------------------------
+
+model UserProfile {
+  id               String   @id @default(uuid()) @db.Uuid
+  username         String   @unique @db.VarChar(40)
+  passwordHash     String?  @map("password_hash")
+  // Encrypted: { displayName, birthDate, horizonYears, timezone, weekStartDay,
+  //              gridMode, baseCurrency, units, autoLockMinutes }
+  encryptedProfile Json?    @map("encrypted_profile")
+  keyVersion       Int      @default(1) @map("key_version")
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  keyEnvelope   UserKeyEnvelope?
+  sessions      AuthSession[]
+  oauthAccounts OAuthAccount[]
+
+  @@map("user_profiles")
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  familyId         String    @map("family_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(128)
+  expiresAt        DateTime  @map("expires_at")
+  rotatedAt        DateTime? @map("rotated_at")
+  revokedAt        DateTime? @map("revoked_at")
+  userAgent        String?   @map("user_agent") @db.VarChar(256)
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("auth_sessions")
+}
+
+model OAuthAccount {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String   @db.VarChar(32)
+  providerSubject String   @map("provider_subject") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+model UserKeyEnvelope {
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @unique @map("user_id") @db.Uuid
+  keyVersion           Int       @default(1) @map("key_version")
+  kdfAlgorithm         String    @default("ARGON2ID") @map("kdf_algorithm")
+  kdfParams            Json      @map("kdf_params")
+  kdfSalt              String    @map("kdf_salt")
+  encryptedVmk         Json      @map("encrypted_vmk")
+  recoveryKdfSalt      String?   @map("recovery_kdf_salt")
+  recoveryEncryptedVmk Json?     @map("recovery_encrypted_vmk")
+  recoveryEnabled      Boolean   @default(false) @map("recovery_enabled")
+  recoveryVerifiedAt   DateTime? @map("recovery_verified_at")
+  rotatedAt            DateTime? @map("rotated_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  user UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_key_envelopes")
+}
+
+model EncryptionAuditEvent {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  eventType AuditEventType @map("event_type")
+  metadata  Json?
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("encryption_audit_events")
+}
+
+model DomainConfig {
+  id               String   @id @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  namespace        String   @db.VarChar(64)
+  encryptedPayload Json     @map("encrypted_payload")
+  keyVersion       Int      @default(1) @map("key_version")
+  version          Int      @default(1)
+  syncSeq          BigInt   @default(0) @map("sync_seq")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@unique([userId, namespace])
+  @@index([userId, syncSeq])
+  @@map("domain_configs")
+}
+
+// ---------------------------------------------------------------------------
+// 1. Life-in-Weeks Grid: Eras & Milestones (all periods from birth allowed)
+// ---------------------------------------------------------------------------
+
+model LifeEra {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  startYear        Int           @map("start_year") @db.SmallInt
+  endYear          Int?          @map("end_year") @db.SmallInt
+  datePrecision    DatePrecision @default(MONTH) @map("date_precision")
+  sortOrder        Int           @default(0) @map("sort_order")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, startYear])
+  @@map("life_eras")
+}
+
+model LifeMilestone {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  periodKey        String        @map("period_key") @db.VarChar(16)
+  occurredYear     Int           @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision @default(EXACT) @map("date_precision")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, occurredYear, periodKey])
+  @@map("life_milestones")
+}
+
+// ---------------------------------------------------------------------------
+// 2. Historical Weekly Journal
+// ---------------------------------------------------------------------------
+
+model JournalEntry {
+  id               String            @id @db.Uuid
+  userId           String            @map("user_id") @db.Uuid
+  periodType       JournalPeriodType @default(WEEKLY) @map("period_type")
+  periodKey        String            @map("period_key") @db.VarChar(16)
+  occurredYear     Int               @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision     @default(EXACT) @map("date_precision")
+  isBackfilled     Boolean           @default(false) @map("is_backfilled")
+  encryptedPayload Json              @map("encrypted_payload")
+  keyVersion       Int               @default(1) @map("key_version")
+  version          Int               @default(1)
+  syncSeq          BigInt            @default(0) @map("sync_seq")
+  deletedAt        DateTime?         @map("deleted_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  // Partial unique index on WEEKLY entries where deleted_at IS NULL is created in SQL migration.
+  @@index([userId, syncSeq])
+  @@index([userId, occurredYear, periodKey])
+  @@index([userId, periodType, periodKey])
+  @@map("journal_entries")
+}
+
+// ---------------------------------------------------------------------------
+// 3. Cascading Goals (Yearly -> Monthly -> Weekly -> Daily)
+// ---------------------------------------------------------------------------
+
+model Goal {
+  id               String          @id @db.Uuid
+  userId           String          @map("user_id") @db.Uuid
+  parentGoalId     String?         @map("parent_goal_id") @db.Uuid
+  granularity      GoalGranularity
+  periodKey        String          @map("period_key") @db.VarChar(16)
+  occurredYear     Int             @map("occurred_year") @db.SmallInt
+  sortOrder        Int             @default(0) @map("sort_order")
+  encryptedPayload Json            @map("encrypted_payload")
+  keyVersion       Int             @default(1) @map("key_version")
+  version          Int             @default(1)
+  syncSeq          BigInt          @default(0) @map("sync_seq")
+  deletedAt        DateTime?       @map("deleted_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  parent   Goal?         @relation("GoalHierarchy", fields: [parentGoalId], references: [id], onDelete: SetNull)
+  children Goal[]        @relation("GoalHierarchy")
+  checkIns GoalCheckIn[]
+
+  @@index([userId, syncSeq])
+  @@index([userId, granularity, periodKey])
+  @@index([userId, parentGoalId])
+  @@map("goals")
+}
+
+model GoalCheckIn {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  goalId           String    @map("goal_id") @db.Uuid
+  periodKey        String    @map("period_key") @db.VarChar(16)
+  occurredYear     Int       @map("occurred_year") @db.SmallInt
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([userId, syncSeq])
+  @@index([userId, goalId, periodKey])
+  @@map("goal_check_ins")
+}
+
+// ---------------------------------------------------------------------------
+// 4. Health Records & Measurements
+// ---------------------------------------------------------------------------
+
+model HealthRecord {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  periodKey        String        @map("period_key") @db.VarChar(16)
+  occurredYear     Int           @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision @default(EXACT) @map("date_precision")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, occurredYear, periodKey])
+  @@map("health_records")
+}
+
+// ---------------------------------------------------------------------------
+// 5. Personal Finance (integer minor units inside encrypted_payload)
+// ---------------------------------------------------------------------------
+
+model FinanceAccount {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  isArchived       Boolean   @default(false) @map("is_archived")
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@map("finance_accounts")
+}
+
+model FinanceCategory {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  isArchived       Boolean   @default(false) @map("is_archived")
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@map("finance_categories")
+}
+
+model FinanceTransaction {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  periodKey        String        @map("period_key") @db.VarChar(7)
+  occurredYear     Int           @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision @default(EXACT) @map("date_precision")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, occurredYear, periodKey])
+  @@map("finance_transactions")
+}
+
+model FinanceBudget {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  periodKey        String    @map("period_key") @db.VarChar(7)
+  occurredYear     Int       @map("occurred_year") @db.SmallInt
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, periodKey])
+  @@map("finance_budgets")
+}
+
+model FinanceNetWorthSnapshot {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  periodKey        String    @map("period_key") @db.VarChar(7)
+  occurredYear     Int       @map("occurred_year") @db.SmallInt
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, periodKey])
+  @@map("finance_net_worth_snapshots")
+}
+
+// ---------------------------------------------------------------------------
+// 6. Habit Tracking
+// ---------------------------------------------------------------------------
+
+model Habit {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  sortOrder        Int       @default(0) @map("sort_order")
+  isArchived       Boolean   @default(false) @map("is_archived")
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  logs HabitLog[]
+
+  @@index([userId, syncSeq])
+  @@map("habits")
+}
+
+model HabitLog {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  habitId          String    @map("habit_id") @db.Uuid
+  periodKey        String    @map("period_key") @db.VarChar(10)
+  occurredYear     Int       @map("occurred_year") @db.SmallInt
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@index([userId, syncSeq])
+  @@index([userId, habitId, periodKey])
+  @@index([userId, occurredYear, periodKey])
+  @@map("habit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// 7. Travel History
+// ---------------------------------------------------------------------------
+
+model Trip {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  periodKey        String        @map("period_key") @db.VarChar(7)
+  occurredYear     Int           @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision @default(EXACT) @map("date_precision")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  stops TripStop[]
+
+  @@index([userId, syncSeq])
+  @@index([userId, occurredYear])
+  @@map("trips")
+}
+
+model TripStop {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  tripId           String        @map("trip_id") @db.Uuid
+  stopOrder        Int           @default(0) @map("stop_order")
+  occurredYear     Int           @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision @default(EXACT) @map("date_precision")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([userId, syncSeq])
+  @@index([userId, tripId, stopOrder])
+  @@map("trip_stops")
+}
+
+// ---------------------------------------------------------------------------
+// 8. Books, Movies, Learning & Personal Experiences
+// ---------------------------------------------------------------------------
+
+model MediaItem {
+  id               String        @id @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  occurredYear     Int?          @map("occurred_year") @db.SmallInt
+  datePrecision    DatePrecision @default(MONTH) @map("date_precision")
+  encryptedPayload Json          @map("encrypted_payload")
+  keyVersion       Int           @default(1) @map("key_version")
+  version          Int           @default(1)
+  syncSeq          BigInt        @default(0) @map("sync_seq")
+  deletedAt        DateTime?     @map("deleted_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  sessions MediaSession[]
+
+  @@index([userId, syncSeq])
+  @@index([userId, occurredYear])
+  @@map("media_items")
+}
+
+model MediaSession {
+  id               String    @id @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  mediaItemId      String    @map("media_item_id") @db.Uuid
+  periodKey        String    @map("period_key") @db.VarChar(10)
+  occurredYear     Int       @map("occurred_year") @db.SmallInt
+  encryptedPayload Json      @map("encrypted_payload")
+  keyVersion       Int       @default(1) @map("key_version")
+  version          Int       @default(1)
+  syncSeq          BigInt    @default(0) @map("sync_seq")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  mediaItem MediaItem @relation(fields: [mediaItemId], references: [id], onDelete: Cascade)
+
+  @@index([userId, syncSeq])
+  @@index([userId, mediaItemId])
+  @@map("media_sessions")
+}
+
+// ---------------------------------------------------------------------------
+// 9. Monthly & Yearly Retrospectives
+// ---------------------------------------------------------------------------
+
+model Retrospective {
+  id               String                  @id @db.Uuid
+  userId           String                  @map("user_id") @db.Uuid
+  periodType       RetrospectivePeriodType @map("period_type")
+  periodKey        String                  @map("period_key") @db.VarChar(7)
+  occurredYear     Int                     @map("occurred_year") @db.SmallInt
+  encryptedPayload Json                    @map("encrypted_payload")
+  keyVersion       Int                     @default(1) @map("key_version")
+  version          Int                     @default(1)
+  syncSeq          BigInt                  @default(0) @map("sync_seq")
+  deletedAt        DateTime?               @map("deleted_at")
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @updatedAt @map("updated_at")
+
+  @@index([userId, syncSeq])
+  @@index([userId, periodType, periodKey])
+  @@map("retrospectives")
+}
+
+// ---------------------------------------------------------------------------
+// Reserved for Milestone M10 (Not Implemented in v1)
+// ---------------------------------------------------------------------------
+
+model EncryptedAttachment {
+  id            String    @id @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  storageKey    String    @unique @map("storage_key")
+  sizeBytes     BigInt    @map("size_bytes")
+  ciphertextSha String    @map("ciphertext_sha256")
+  encryptedMeta Json      @map("encrypted_meta")
+  keyVersion    Int       @default(1) @map("key_version")
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("encrypted_attachments")
+}

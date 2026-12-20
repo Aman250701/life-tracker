@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: life-tracker-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build --workspace=@life-tracker/contracts && npm run build --workspace=@life-tracker/crypto && npm run prisma:generate --workspace=@life-tracker/api && npm run build --workspace=@life-tracker/api
+    startCommand: npm run start:prod --workspace=@life-tracker/api
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true

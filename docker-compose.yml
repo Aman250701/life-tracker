@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: life-tracker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lifetracker
+      POSTGRES_PASSWORD: lifetracker_dev_password
+      POSTGRES_DB: lifetracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - life_tracker_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifetracker -d lifetracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  life_tracker_pgdata:

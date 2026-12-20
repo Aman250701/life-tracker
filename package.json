@@ -1,0 +1,31 @@
+{
+  "name": "life-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Zero-knowledge personal Life Operating System",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@life-tracker/contracts && npm run build --workspace=@life-tracker/crypto && npm run build --workspace=@life-tracker/api && npm run build --workspace=@life-tracker/web",
+    "dev:api": "npm run dev --workspace=@life-tracker/api",
+    "dev:web": "npm run dev --workspace=@life-tracker/web",
+    "typecheck": "npm run build --workspace=@life-tracker/contracts && npm run build --workspace=@life-tracker/crypto && npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run build --workspace=@life-tracker/contracts && npm run build --workspace=@life-tracker/crypto && npm run test --workspaces --if-present",
+    "prisma:generate": "npm run prisma:generate --workspace=@life-tracker/api",
+    "prisma:validate": "npm run prisma:validate --workspace=@life-tracker/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "eslint": "^9.25.0",
+    "globals": "^16.0.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0"
+  }
+}
