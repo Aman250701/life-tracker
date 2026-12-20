@@ -71,6 +71,7 @@ describe('SyncService', () => {
       goalCheckIn: { findMany: jest.fn().mockResolvedValueOnce([]) },
       habit: { findMany: jest.fn().mockResolvedValueOnce([]) },
       habitLog: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      healthRecord: { findMany: jest.fn().mockResolvedValueOnce([]) },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 
@@ -91,6 +92,7 @@ describe('SyncService', () => {
       goalCheckIn: { findMany: jest.fn() },
       habit: { findMany: jest.fn() },
       habitLog: { findMany: jest.fn() },
+      healthRecord: { findMany: jest.fn() },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 

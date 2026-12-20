@@ -6,6 +6,7 @@ import {
 } from '@life-tracker/contracts';
 import { serializeGoal, serializeGoalCheckIn } from '../goals/goals.service';
 import { serializeHabit, serializeHabitLog } from '../habits/habits.service';
+import { serializeHealthRecord } from '../health-records/health-records.service';
 import { serializeJournalEntry } from '../journal/journal.service';
 import {
   serializeLifeEra,
@@ -44,6 +45,7 @@ export class SyncService {
       rawCheckIns,
       rawHabits,
       rawHabitLogs,
+      rawHealth,
     ] = await Promise.all([
       fetchTable('life_eras', () =>
         this.prisma.lifeEra.findMany({
@@ -94,6 +96,13 @@ export class SyncService {
           take: limit + 1,
         }),
       ),
+      fetchTable('health_records', () =>
+        this.prisma.healthRecord.findMany({
+          where: { userId, syncSeq: { gt: cursor } },
+          orderBy: { syncSeq: 'asc' },
+          take: limit + 1,
+        }),
+      ),
     ]);
 
     let minTruncatedSeq: bigint | null = null;
@@ -116,6 +125,7 @@ export class SyncService {
     const checkIns = recordCutoff(rawCheckIns);
     const habits = recordCutoff(rawHabits);
     const habitLogs = recordCutoff(rawHabitLogs);
+    const health = recordCutoff(rawHealth);
 
     const cutoff = minTruncatedSeq;
     let maxReturned = cursor;
@@ -135,6 +145,7 @@ export class SyncService {
     if (entities.includes('goal_check_ins')) changes.goal_check_ins = clamp(checkIns).map(serializeGoalCheckIn);
     if (entities.includes('habits')) changes.habits = clamp(habits).map(serializeHabit);
     if (entities.includes('habit_logs')) changes.habit_logs = clamp(habitLogs).map(serializeHabitLog);
+    if (entities.includes('health_records')) changes.health_records = clamp(health).map(serializeHealthRecord);
 
     return {
       changes,

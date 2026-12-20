@@ -14,6 +14,7 @@ import {
   goalPayloadSchema,
   habitLogPayloadSchema,
   habitPayloadSchema,
+  healthRecordPayloadSchema,
   journalEntryPayloadSchema,
   lifeEraPayloadSchema,
   lifeMilestonePayloadSchema,
@@ -28,6 +29,8 @@ import {
   type HabitLogRecord,
   type HabitPayload,
   type HabitRecord,
+  type HealthRecordItem,
+  type HealthRecordPayload,
   type JournalEntryPayload,
   type JournalEntryRecord,
   type JournalPeriodType,
@@ -43,16 +46,19 @@ import {
   apiCreateGoal,
   apiCreateGoalCheckIn,
   apiCreateHabit,
+  apiCreateHealthRecord,
   apiCreateMilestone,
   apiDeleteEra,
   apiDeleteGoal,
   apiDeleteHabit,
+  apiDeleteHealthRecord,
   apiDeleteJournalEntry,
   apiDeleteMilestone,
   apiDeltaSync,
   apiUpdateEra,
   apiUpdateGoal,
   apiUpdateHabit,
+  apiUpdateHealthRecord,
   apiUpdateMilestone,
   apiUpsertHabitLog,
   apiUpsertWeeklyJournal,
@@ -135,6 +141,16 @@ export interface DecryptedHabitLog {
   payload: HabitLogPayload;
 }
 
+export interface DecryptedHealthRecord {
+  id: string;
+  periodKey: string;
+  occurredYear: number;
+  datePrecision: DatePrecision;
+  version: number;
+  keyVersion: number;
+  payload: HealthRecordPayload;
+}
+
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline';
 
 interface BaseEncryptedRow {
@@ -184,6 +200,7 @@ interface DataContextValue {
   goalCheckIns: DecryptedGoalCheckIn[];
   habits: DecryptedHabit[];
   habitLogs: DecryptedHabitLog[];
+  healthRecords: DecryptedHealthRecord[];
   syncState: SyncState;
   lastSyncedAt: Date | null;
   syncError: string | null;
@@ -245,6 +262,15 @@ interface DataContextValue {
     existing?: DecryptedHabitLog | null;
     payload: HabitLogPayload;
   }) => Promise<DecryptedHabitLog>;
+  saveHealthRecord: (input: {
+    id?: string;
+    expectedVersion?: number;
+    periodKey: string;
+    occurredYear: number;
+    datePrecision: DatePrecision;
+    payload: HealthRecordPayload;
+  }) => Promise<DecryptedHealthRecord>;
+  deleteHealthRecord: (record: DecryptedHealthRecord) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -260,6 +286,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [goalCheckIns, setGoalCheckIns] = useState<DecryptedGoalCheckIn[]>([]);
   const [habits, setHabits] = useState<DecryptedHabit[]>([]);
   const [habitLogs, setHabitLogs] = useState<DecryptedHabitLog[]>([]);
+  const [healthRecords, setHealthRecords] = useState<DecryptedHealthRecord[]>([]);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -272,6 +299,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     checkIns: new Map<string, DecryptedGoalCheckIn>(),
     habits: new Map<string, DecryptedHabit>(),
     habitLogs: new Map<string, DecryptedHabitLog>(),
+    health: new Map<string, DecryptedHealthRecord>(),
   });
   const cursorRef = useRef<string>('0');
   const syncingRef = useRef(false);
@@ -309,6 +337,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         b.periodKey.localeCompare(a.periodKey),
       ),
     );
+    setHealthRecords(
+      Array.from(m.health.values()).sort((a, b) => {
+        const da = a.payload.exactDate ?? a.periodKey;
+        const db = b.payload.exactDate ?? b.periodKey;
+        return db.localeCompare(da);
+      }),
+    );
   }, []);
 
   const applyChanges = useCallback(
@@ -345,6 +380,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       await applyEncryptedBatch<HabitLogRecord, DecryptedHabitLog>(
         key, userId, 'habit_logs', (changes.habit_logs ?? []) as HabitLogRecord[], m.habitLogs,
         ({ row, raw }) => ({ id: row.id, habitId: row.habitId, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: habitLogPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<HealthRecordItem, DecryptedHealthRecord>(
+        key, userId, 'health_records', (changes.health_records ?? []) as HealthRecordItem[], m.health,
+        ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: healthRecordPayloadSchema.parse(raw) }),
       );
     },
     [],
@@ -393,6 +432,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         checkIns: new Map(),
         habits: new Map(),
         habitLogs: new Map(),
+        health: new Map(),
       };
       cursorRef.current = '0';
       flushState();
@@ -617,22 +657,52 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [me, vmkKey, keyVersion, persistSingle],
   );
 
+  const saveHealthRecord = useCallback<DataContextValue['saveHealthRecord']>(
+    async (input) => {
+      if (!me || !vmkKey) throw new Error('Vault is locked');
+      const payload = healthRecordPayloadSchema.parse(input.payload);
+      const id = input.id ?? crypto.randomUUID();
+      const encryptedPayload = await encryptJson(
+        vmkKey,
+        payload,
+        recordAad(me.userId, 'health_records', id, keyVersion),
+      );
+      const saved =
+        input.id && input.expectedVersion
+          ? await apiUpdateHealthRecord(id, { periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+          : await apiCreateHealthRecord({ id, periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, encryptedPayload });
+      const next: DecryptedHealthRecord = { id: saved.id, periodKey: saved.periodKey, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.health.set(next.id, next);
+      await persistSingle('health_records', saved);
+      return next;
+    },
+    [me, vmkKey, keyVersion, persistSingle],
+  );
+
+  const deleteHealthRecord = useCallback(async (record: DecryptedHealthRecord) => {
+    const tombstone = await apiDeleteHealthRecord(record.id, record.version);
+    mapsRef.current.health.delete(record.id);
+    await persistSingle('health_records', tombstone);
+  }, [persistSingle]);
+
   const value = useMemo<DataContextValue>(
     () => ({
-      eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs,
+      eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
       saveGoal, deleteGoal, addGoalCheckIn,
       saveHabit, deleteHabit, setHabitLog,
+      saveHealthRecord, deleteHealthRecord,
     }),
     [
-      eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs,
+      eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
       saveGoal, deleteGoal, addGoalCheckIn,
       saveHabit, deleteHabit, setHabitLog,
+      saveHealthRecord, deleteHealthRecord,
     ],
   );
 

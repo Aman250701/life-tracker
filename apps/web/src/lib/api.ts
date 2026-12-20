@@ -4,6 +4,7 @@ import {
   goalRecordSchema,
   habitLogRecordSchema,
   habitRecordSchema,
+  healthRecordSchema,
   healthResponseSchema,
   journalEntryRecordSchema,
   lifeEraRecordSchema,
@@ -21,6 +22,7 @@ import {
   type GoalRecord,
   type HabitLogRecord,
   type HabitRecord,
+  type HealthRecordItem,
   type HealthResponse,
   type JournalEntryRecord,
   type LifeEraRecord,
@@ -556,4 +558,52 @@ export async function apiUpsertHabitLog(
     { method: 'PUT', body: JSON.stringify(payload) },
   );
   return habitLogRecordSchema.parse(data);
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M5: Health Records & Measurements
+// ---------------------------------------------------------------------------
+
+export async function apiCreateHealthRecord(payload: {
+  id: string;
+  periodKey: string;
+  occurredYear: number;
+  datePrecision: DatePrecision;
+  keyVersion: number;
+  encryptedPayload: CiphertextEnvelopeV1;
+}): Promise<HealthRecordItem> {
+  const data = await requestJson('/health-records', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return healthRecordSchema.parse(data);
+}
+
+export async function apiUpdateHealthRecord(
+  id: string,
+  payload: {
+    periodKey: string;
+    occurredYear: number;
+    datePrecision: DatePrecision;
+    keyVersion: number;
+    expectedVersion: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<HealthRecordItem> {
+  const data = await requestJson(`/health-records/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return healthRecordSchema.parse(data);
+}
+
+export async function apiDeleteHealthRecord(
+  id: string,
+  expectedVersion: number,
+): Promise<HealthRecordItem> {
+  const data = await requestJson(
+    `/health-records/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE' },
+  );
+  return healthRecordSchema.parse(data);
 }

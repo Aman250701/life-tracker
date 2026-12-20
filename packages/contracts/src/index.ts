@@ -257,6 +257,7 @@ export const SYNCABLE_ENTITIES = [
   'goal_check_ins',
   'habits',
   'habit_logs',
+  'health_records',
 ] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
 
@@ -429,6 +430,53 @@ export const habitLogRecordSchema = z.object({
 });
 export type HabitLogRecord = z.infer<typeof habitLogRecordSchema>;
 
+// ---------------------------------------------------------------------------
+// Milestone M5: Health Records & Measurements
+// ---------------------------------------------------------------------------
+
+export const healthRecordKindSchema = z.enum([
+  'vital',
+  'body',
+  'lab',
+  'workout',
+  'sleep',
+  'medical_event',
+  'medication',
+  'appointment',
+]);
+export type HealthRecordKind = z.infer<typeof healthRecordKindSchema>;
+
+export const healthRecordPayloadSchema = z.object({
+  kind: healthRecordKindSchema,
+  label: z.string().trim().min(1).max(120),
+  metricCode: z.string().trim().max(40).optional(),
+  value: z.number().finite().nullable().optional(),
+  unit: z.string().trim().max(24).optional(),
+  systolic: z.number().int().min(40).max(300).nullable().optional(),
+  diastolic: z.number().int().min(20).max(200).nullable().optional(),
+  refRange: z.string().trim().max(60).optional(),
+  provider: z.string().trim().max(120).optional(),
+  notes: z.string().max(2000).optional(),
+  exactDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+});
+export type HealthRecordPayload = z.infer<typeof healthRecordPayloadSchema>;
+
+export const healthRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodKey: z.string().min(4).max(16),
+  occurredYear: z.number().int(),
+  datePrecision: datePrecisionSchema,
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type HealthRecordItem = z.infer<typeof healthRecordSchema>;
+
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
@@ -438,6 +486,7 @@ export const syncResponseSchema = z.object({
     goal_check_ins: z.array(goalCheckInRecordSchema).optional(),
     habits: z.array(habitRecordSchema).optional(),
     habit_logs: z.array(habitLogRecordSchema).optional(),
+    health_records: z.array(healthRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),

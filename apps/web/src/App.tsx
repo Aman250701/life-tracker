@@ -6,6 +6,7 @@ import { VaultProvider, useVault } from './context/VaultContext';
 import { AuthPage } from './pages/AuthPage';
 import { GoalsPage } from './pages/GoalsPage';
 import { HabitsPage } from './pages/HabitsPage';
+import { HealthPage } from './pages/HealthPage';
 import { JournalPage } from './pages/JournalPage';
 import { LifeGridPage } from './pages/LifeGridPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -62,6 +63,7 @@ function AppRoutes() {
         <Route path="/journal/:periodKey" element={<JournalPage />} />
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/habits" element={<HabitsPage />} />
+        <Route path="/health" element={<HealthPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
