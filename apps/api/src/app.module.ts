@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
+import { JournalModule } from './journal/journal.module';
 import { LifeGridModule } from './life-grid/life-grid.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SyncModule } from './sync/sync.module';
@@ -25,6 +26,7 @@ import { VaultModule } from './vault/vault.module';
     AuthModule,
     VaultModule,
     LifeGridModule,
+    JournalModule,
     SyncModule,
     HealthModule,
   ],

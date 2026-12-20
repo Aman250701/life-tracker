@@ -1,4 +1,5 @@
 import type {
+  JournalEntryRecord,
   LifeEraRecord,
   LifeMilestoneRecord,
 } from '@life-tracker/contracts';
@@ -12,10 +13,12 @@ const DB_VERSION = 1;
 const STORE_RECORDS = 'records';
 const STORE_META = 'meta';
 
+type CachedEntity = 'life_eras' | 'life_milestones' | 'journal_entries';
+
 interface CachedRow<T> {
   pk: string; // `${userId}:${entity}:${id}`
   userId: string;
-  entity: 'life_eras' | 'life_milestones';
+  entity: CachedEntity;
   record: T;
 }
 
@@ -52,9 +55,10 @@ export async function loadCachedSnapshot(userId: string): Promise<{
   cursor: string;
   eras: LifeEraRecord[];
   milestones: LifeMilestoneRecord[];
+  journalEntries: JournalEntryRecord[];
 }> {
   if (!hasIndexedDb()) {
-    return { cursor: '0', eras: [], milestones: [] };
+    return { cursor: '0', eras: [], milestones: [], journalEntries: [] };
   }
   try {
     const db = await openDb();
@@ -63,6 +67,16 @@ export async function loadCachedSnapshot(userId: string): Promise<{
       const metaStore = tx.objectStore(STORE_META);
       const recordStore = tx.objectStore(STORE_RECORDS);
       const index = recordStore.index('by_user_entity');
+
+      const readAll = <T>(entity: CachedEntity) =>
+        new Promise<T[]>((resolve) => {
+          const req = index.getAll([userId, entity]);
+          req.onsuccess = () => {
+            const rows = (req.result as CachedRow<T>[]) ?? [];
+            resolve(rows.map((r) => r.record));
+          };
+          req.onerror = () => resolve([]);
+        });
 
       const cursorPromise = new Promise<string>((resolve) => {
         const req = metaStore.get(`cursor:${userId}`);
@@ -73,35 +87,18 @@ export async function loadCachedSnapshot(userId: string): Promise<{
         req.onerror = () => resolve('0');
       });
 
-      const erasPromise = new Promise<LifeEraRecord[]>((resolve) => {
-        const req = index.getAll([userId, 'life_eras']);
-        req.onsuccess = () => {
-          const rows = (req.result as CachedRow<LifeEraRecord>[]) ?? [];
-          resolve(rows.map((r) => r.record));
-        };
-        req.onerror = () => resolve([]);
-      });
-
-      const milestonesPromise = new Promise<LifeMilestoneRecord[]>((resolve) => {
-        const req = index.getAll([userId, 'life_milestones']);
-        req.onsuccess = () => {
-          const rows = (req.result as CachedRow<LifeMilestoneRecord>[]) ?? [];
-          resolve(rows.map((r) => r.record));
-        };
-        req.onerror = () => resolve([]);
-      });
-
-      const [cursor, eras, milestones] = await Promise.all([
+      const [cursor, eras, milestones, journalEntries] = await Promise.all([
         cursorPromise,
-        erasPromise,
-        milestonesPromise,
+        readAll<LifeEraRecord>('life_eras'),
+        readAll<LifeMilestoneRecord>('life_milestones'),
+        readAll<JournalEntryRecord>('journal_entries'),
       ]);
-      return { cursor, eras, milestones };
+      return { cursor, eras, milestones, journalEntries };
     } finally {
       db.close();
     }
   } catch {
-    return { cursor: '0', eras: [], milestones: [] };
+    return { cursor: '0', eras: [], milestones: [], journalEntries: [] };
   }
 }
 
@@ -110,6 +107,7 @@ export async function saveCachedDelta(
   cursor: string,
   eras: LifeEraRecord[],
   milestones: LifeMilestoneRecord[],
+  journalEntries: JournalEntryRecord[] = [],
 ): Promise<void> {
   if (!hasIndexedDb()) return;
   try {
@@ -135,6 +133,14 @@ export async function saveCachedDelta(
             entity: 'life_milestones',
             record: milestone,
           } satisfies CachedRow<LifeMilestoneRecord>);
+        }
+        for (const entry of journalEntries) {
+          recordStore.put({
+            pk: `${userId}:journal_entries:${entry.id}`,
+            userId,
+            entity: 'journal_entries',
+            record: entry,
+          } satisfies CachedRow<JournalEntryRecord>);
         }
 
         metaStore.put({ key: `cursor:${userId}`, value: cursor } satisfies MetaRow);

@@ -110,10 +110,15 @@ export function EraModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="era-modal-title"
+    >
       <div className="w-full max-w-md rounded-2xl border border-stone-800 bg-stone-900 p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-stone-100">
+          <h2 id="era-modal-title" className="text-base font-semibold text-stone-100">
             {initial ? 'Edit Life Era' : 'New Life Era'}
           </h2>
           <button
@@ -128,8 +133,9 @@ export function EraModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs text-stone-300">Era title</label>
+            <label htmlFor="era-title" className="text-xs text-stone-300">Era title</label>
             <input
+              id="era-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Childhood, High School, College, First Job"
@@ -140,8 +146,9 @@ export function EraModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Start (YYYY / YYYY-MM / DD)</label>
+              <label htmlFor="era-start" className="text-xs text-stone-300">Start (YYYY / YYYY-MM / DD)</label>
               <input
+                id="era-start"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 placeholder="2019-07"
@@ -150,8 +157,9 @@ export function EraModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">End (blank = ongoing)</label>
+              <label htmlFor="era-end" className="text-xs text-stone-300">End (blank = ongoing)</label>
               <input
+                id="era-end"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 placeholder="2023-05"
@@ -162,8 +170,9 @@ export function EraModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Date precision</label>
+              <label htmlFor="era-precision" className="text-xs text-stone-300">Date precision</label>
               <select
+                id="era-precision"
                 value={datePrecision}
                 onChange={(e) => setDatePrecision(e.target.value as DatePrecision)}
                 className="input-base"
@@ -176,8 +185,9 @@ export function EraModal({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Location (optional)</label>
+              <label htmlFor="era-location" className="text-xs text-stone-300">Location (optional)</label>
               <input
+                id="era-location"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="City / Region"

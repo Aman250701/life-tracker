@@ -4,11 +4,12 @@ import {
   type SyncResponse,
   type SyncableEntity,
 } from '@life-tracker/contracts';
-import { PrismaService } from '../prisma/prisma.service';
+import { serializeJournalEntry } from '../journal/journal.service';
 import {
   serializeLifeEra,
   serializeMilestone,
 } from '../life-grid/life-grid.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 const ALLOWED_SET = new Set<string>(SYNCABLE_ENTITIES);
 
@@ -24,76 +25,76 @@ export class SyncService {
     const limit = this.parseLimit(opts.limitRaw);
     const entities = this.parseEntities(opts.entitiesRaw);
 
-    const changes: SyncResponse['changes'] = {};
-    let maxReturned = cursor;
+    const wantEras = entities.includes('life_eras');
+    const wantMilestones = entities.includes('life_milestones');
+    const wantJournal = entities.includes('journal_entries');
+
+    const [rawEras, rawMilestones, rawJournal] = await Promise.all([
+      wantEras
+        ? this.prisma.lifeEra.findMany({
+            where: { userId, syncSeq: { gt: cursor } },
+            orderBy: { syncSeq: 'asc' },
+            take: limit + 1,
+          })
+        : Promise.resolve([]),
+      wantMilestones
+        ? this.prisma.lifeMilestone.findMany({
+            where: { userId, syncSeq: { gt: cursor } },
+            orderBy: { syncSeq: 'asc' },
+            take: limit + 1,
+          })
+        : Promise.resolve([]),
+      wantJournal
+        ? this.prisma.journalEntry.findMany({
+            where: { userId, syncSeq: { gt: cursor } },
+            orderBy: { syncSeq: 'asc' },
+            take: limit + 1,
+          })
+        : Promise.resolve([]),
+    ]);
+
     let minTruncatedSeq: bigint | null = null;
     let hasMore = false;
 
-    const rawEras = entities.includes('life_eras')
-      ? await this.prisma.lifeEra.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        })
-      : [];
-
-    const rawMilestones = entities.includes('life_milestones')
-      ? await this.prisma.lifeMilestone.findMany({
-          where: { userId, syncSeq: { gt: cursor } },
-          orderBy: { syncSeq: 'asc' },
-          take: limit + 1,
-        })
-      : [];
-
-    const eraTruncated = rawEras.length > limit;
-    const milestoneTruncated = rawMilestones.length > limit;
-    const trimmedEras = eraTruncated ? rawEras.slice(0, limit) : rawEras;
-    const trimmedMilestones = milestoneTruncated
-      ? rawMilestones.slice(0, limit)
-      : rawMilestones;
-
-    if (eraTruncated && trimmedEras.length > 0) {
+    const recordCutoff = <T extends { syncSeq: bigint }>(rows: T[]): T[] => {
+      if (rows.length <= limit) return rows;
       hasMore = true;
-      const last = trimmedEras[trimmedEras.length - 1]!.syncSeq;
-      minTruncatedSeq = minTruncatedSeq === null || last < minTruncatedSeq ? last : minTruncatedSeq;
-    }
-    if (milestoneTruncated && trimmedMilestones.length > 0) {
-      hasMore = true;
-      const last = trimmedMilestones[trimmedMilestones.length - 1]!.syncSeq;
-      minTruncatedSeq = minTruncatedSeq === null || last < minTruncatedSeq ? last : minTruncatedSeq;
-    }
+      const trimmed = rows.slice(0, limit);
+      const last = trimmed[trimmed.length - 1]?.syncSeq;
+      if (last !== undefined && (minTruncatedSeq === null || last < minTruncatedSeq)) {
+        minTruncatedSeq = last;
+      }
+      return trimmed;
+    };
 
-    // Clamp cross-table results to safe water mark when any table is truncated
-    // so subsequent delta sync never skips rows from a truncated table.
-    const safeCutoff = minTruncatedSeq;
+    const trimmedEras = recordCutoff(rawEras);
+    const trimmedMilestones = recordCutoff(rawMilestones);
+    const trimmedJournal = recordCutoff(rawJournal);
 
-    if (entities.includes('life_eras')) {
-      const kept =
-        safeCutoff === null
-          ? trimmedEras
-          : trimmedEras.filter((r) => r.syncSeq <= safeCutoff);
+    const cutoff = minTruncatedSeq;
+    let maxReturned = cursor;
+    const clamp = <T extends { syncSeq: bigint }>(rows: T[]): T[] => {
+      const kept = cutoff === null ? rows : rows.filter((r) => r.syncSeq <= cutoff);
       for (const r of kept) {
         if (r.syncSeq > maxReturned) maxReturned = r.syncSeq;
       }
-      changes.life_eras = kept.map(serializeLifeEra);
-    }
+      return kept;
+    };
 
-    if (entities.includes('life_milestones')) {
-      const kept =
-        safeCutoff === null
-          ? trimmedMilestones
-          : trimmedMilestones.filter((r) => r.syncSeq <= safeCutoff);
-      for (const r of kept) {
-        if (r.syncSeq > maxReturned) maxReturned = r.syncSeq;
-      }
-      changes.life_milestones = kept.map(serializeMilestone);
+    const changes: SyncResponse['changes'] = {};
+    if (wantEras) {
+      changes.life_eras = clamp(trimmedEras).map(serializeLifeEra);
     }
-
-    const nextCursor = safeCutoff !== null ? safeCutoff : maxReturned;
+    if (wantMilestones) {
+      changes.life_milestones = clamp(trimmedMilestones).map(serializeMilestone);
+    }
+    if (wantJournal) {
+      changes.journal_entries = clamp(trimmedJournal).map(serializeJournalEntry);
+    }
 
     return {
       changes,
-      nextCursor: nextCursor.toString(),
+      nextCursor: (cutoff !== null ? cutoff : maxReturned).toString(),
       hasMore,
     };
   }

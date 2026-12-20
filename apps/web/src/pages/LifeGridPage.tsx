@@ -1,11 +1,13 @@
 import { memo, useMemo, useState, type FormEvent } from 'react';
 import {
+  BookOpen,
   Edit3,
   Flag,
   Layers,
   Plus,
   X,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   buildLifeGrid,
   computeLifeStats,
@@ -21,29 +23,41 @@ import { MilestoneModal } from '../components/MilestoneModal';
 import { resolvePalette } from '../components/color-palette';
 import {
   useData,
+  type DecryptedJournalEntry,
   type DecryptedLifeEra,
   type DecryptedLifeMilestone,
 } from '../context/DataContext';
 import { useVault } from '../context/VaultContext';
 
 type ZoomMode = 'life' | 'decade' | 'year';
+type OverlayMode = 'eras' | 'journaled' | 'mood';
 
 interface CellMeta {
   era: DecryptedLifeEra | null;
   eras: DecryptedLifeEra[];
   milestones: DecryptedLifeMilestone[];
+  journal: DecryptedJournalEntry | null;
 }
+
+const MOOD_CELL_CLASSES: Record<number, string> = {
+  1: 'bg-rose-500/70 border-rose-400/70',
+  2: 'bg-orange-500/60 border-orange-400/60',
+  3: 'bg-amber-400/55 border-amber-300/60',
+  4: 'bg-lime-400/55 border-lime-300/60',
+  5: 'bg-emerald-400/70 border-emerald-300/75',
+};
 
 function milestoneMatchesCell(
   milestone: DecryptedLifeMilestone,
   cell: LifeWeekCell,
 ): boolean {
-  if (cell.overlappingIsoWeeks.includes(milestone.periodKey)) return true;
   if (milestone.payload.exactDate) {
     const mStart = expandPartialDate(milestone.payload.exactDate, 'start');
     const mEnd = expandPartialDate(milestone.payload.exactDate, 'end');
     return dateRangesOverlap(cell.startDate, cell.endDate, mStart, mEnd);
   }
+  if (cell.primaryIsoWeek === milestone.periodKey) return true;
+  if (/^\d{4}-W\d{2}$/.test(milestone.periodKey)) return false;
   const pStart = expandPartialDate(milestone.periodKey, 'start');
   const pEnd = expandPartialDate(milestone.periodKey, 'end');
   return dateRangesOverlap(cell.startDate, cell.endDate, pStart, pEnd);
@@ -53,6 +67,7 @@ const GridRowView = memo(function GridRowView({
   row,
   maxCols,
   zoom,
+  overlay,
   cellMetaById,
   selectedId,
   onSelect,
@@ -61,6 +76,7 @@ const GridRowView = memo(function GridRowView({
   row: LifeGridRow;
   maxCols: number;
   zoom: ZoomMode;
+  overlay: OverlayMode;
   cellMetaById: Map<string, CellMeta>;
   selectedId: string | null;
   onSelect: (cell: LifeWeekCell) => void;
@@ -68,24 +84,41 @@ const GridRowView = memo(function GridRowView({
 }) {
   const cellSize =
     zoom === 'year'
-      ? 'h-8 w-8 rounded-md text-[10px]'
+      ? 'h-10 w-10 rounded-md text-xs'
       : zoom === 'decade'
         ? 'h-4 w-4 rounded-[3px]'
         : 'h-[11px] w-[11px] rounded-[2px]';
 
+  const gridStyle =
+    zoom === 'year'
+      ? undefined
+      : { gridTemplateColumns: `repeat(${maxCols}, minmax(0, auto))` };
+
+  const gridClass =
+    zoom === 'year'
+      ? 'grid grid-cols-7 gap-2 sm:grid-cols-[repeat(13,minmax(0,auto))]'
+      : 'grid gap-[3px]';
+
   return (
-    <div className="flex items-center gap-1.5">
-      <div className="w-12 shrink-0 pr-1 text-right font-mono text-[10px] leading-none text-stone-500">
+    <div className={zoom === 'year' ? 'flex flex-col gap-3' : 'flex items-center gap-1.5'}>
+      <div
+        className={
+          zoom === 'year'
+            ? 'font-mono text-xs font-medium text-stone-300'
+            : 'w-12 shrink-0 pr-1 text-right font-mono text-[10px] leading-none text-stone-500'
+        }
+      >
         {zoom === 'life' && row.age % 5 !== 0 ? (
           <span className="opacity-30">{row.label}</span>
+        ) : zoom === 'year' ? (
+          <span>
+            {row.sublabel} · Age {row.age}
+          </span>
         ) : (
           <span>{row.label}</span>
         )}
       </div>
-      <div
-        className="grid gap-[3px]"
-        style={{ gridTemplateColumns: `repeat(${maxCols}, minmax(0, auto))` }}
-      >
+      <div className={gridClass} style={gridStyle}>
         {row.cells.map((cell) => {
           const meta = cellMetaById.get(cell.id);
           const hasMilestone = (meta?.milestones.length ?? 0) > 0;
@@ -95,6 +128,23 @@ const GridRowView = memo(function GridRowView({
           let tone = 'bg-stone-900 border-stone-800/80';
           if (cell.state === 'pre_birth') {
             tone = 'bg-transparent border-stone-900';
+          } else if (overlay === 'journaled') {
+            if (meta?.journal) {
+              tone = 'bg-emerald-500/60 border-emerald-300/70';
+            } else if (cell.state === 'past') {
+              tone = 'bg-stone-800/90 border-stone-700/80';
+            } else if (cell.state === 'current') {
+              tone = 'bg-stone-700 border-emerald-300';
+            }
+          } else if (overlay === 'mood') {
+            const mood = meta?.journal?.payload.moodScore;
+            if (mood && MOOD_CELL_CLASSES[mood]) {
+              tone = MOOD_CELL_CLASSES[mood]!;
+            } else if (meta?.journal) {
+              tone = 'bg-sky-500/35 border-sky-400/50';
+            } else if (cell.state === 'past') {
+              tone = 'bg-stone-800/80 border-stone-700/60';
+            }
           } else if (eraPalette) {
             tone =
               cell.state === 'future'
@@ -147,8 +197,15 @@ const GridRowView = memo(function GridRowView({
 
 export function LifeGridPage() {
   const { profile, updateProfile } = useVault();
-  const { eras, milestones, saveEra, deleteEra, saveMilestone, deleteMilestone } =
-    useData();
+  const {
+    eras,
+    milestones,
+    journalEntries,
+    saveEra,
+    deleteEra,
+    saveMilestone,
+    deleteMilestone,
+  } = useData();
 
   const today = getTodayIsoDate();
   const [birthDraft, setBirthDraft] = useState('');
@@ -157,6 +214,7 @@ export function LifeGridPage() {
 
   const [modeOverride, setModeOverride] = useState<GridMode | null>(null);
   const [zoom, setZoom] = useState<ZoomMode>('life');
+  const [overlay, setOverlay] = useState<OverlayMode>('eras');
   const [focusYear, setFocusYear] = useState<number>(Number(today.slice(0, 4)));
   const [selectedCell, setSelectedCell] = useState<LifeWeekCell | null>(null);
   const [hoveredCell, setHoveredCell] = useState<LifeWeekCell | null>(null);
@@ -196,7 +254,7 @@ export function LifeGridPage() {
     );
   }, [grid, zoom, focusYear]);
 
-  // Pre-compute era + milestone overlay lookup for all visible rows
+  // Pre-compute era + milestone + journal overlay lookup for all visible rows
   const cellMetaById = useMemo(() => {
     const map = new Map<string, CellMeta>();
     if (visibleRows.length === 0) return map;
@@ -209,6 +267,13 @@ export function LifeGridPage() {
         : '2200-12-31',
     }));
 
+    const journalByWeek = new Map<string, DecryptedJournalEntry>();
+    for (const entry of journalEntries) {
+      if (entry.periodType === 'WEEKLY') {
+        journalByWeek.set(entry.periodKey, entry);
+      }
+    }
+
     for (const row of visibleRows) {
       for (const cell of row.cells) {
         const overlappingEras = expandedEras
@@ -217,17 +282,24 @@ export function LifeGridPage() {
         const matchedMilestones = milestones.filter((m) =>
           milestoneMatchesCell(m, cell),
         );
-        if (overlappingEras.length > 0 || matchedMilestones.length > 0) {
+        const journal =
+          journalByWeek.get(cell.primaryIsoWeek) ??
+          cell.overlappingIsoWeeks
+            .map((wk) => journalByWeek.get(wk))
+            .find((e) => e !== undefined) ??
+          null;
+        if (overlappingEras.length > 0 || matchedMilestones.length > 0 || journal) {
           map.set(cell.id, {
             era: overlappingEras[overlappingEras.length - 1] ?? null,
             eras: overlappingEras,
             milestones: matchedMilestones,
+            journal,
           });
         }
       }
     }
     return map;
-  }, [visibleRows, eras, milestones]);
+  }, [visibleRows, eras, milestones, journalEntries]);
 
   async function handleSaveBirthDate(event: FormEvent) {
     event.preventDefault();
@@ -386,29 +458,48 @@ export function LifeGridPage() {
           )}
         </div>
 
-        <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setModeOverride('birthday_52')}
-            className={`rounded-md px-2.5 py-1 transition ${
-              activeMode === 'birthday_52'
-                ? 'bg-stone-800 font-medium text-stone-100'
-                : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            Birthday 52-wk
-          </button>
-          <button
-            type="button"
-            onClick={() => setModeOverride('iso_calendar')}
-            className={`rounded-md px-2.5 py-1 transition ${
-              activeMode === 'iso_calendar'
-                ? 'bg-stone-800 font-medium text-stone-100'
-                : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            ISO Calendar
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+            {(['eras', 'journaled', 'mood'] as OverlayMode[]).map((ov) => (
+              <button
+                key={ov}
+                type="button"
+                onClick={() => setOverlay(ov)}
+                className={`rounded-md px-2.5 py-1 capitalize transition ${
+                  overlay === ov
+                    ? 'bg-emerald-500/20 font-medium text-emerald-200'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                {ov}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setModeOverride('birthday_52')}
+              className={`rounded-md px-2.5 py-1 transition ${
+                activeMode === 'birthday_52'
+                  ? 'bg-stone-800 font-medium text-stone-100'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              Birthday 52-wk
+            </button>
+            <button
+              type="button"
+              onClick={() => setModeOverride('iso_calendar')}
+              className={`rounded-md px-2.5 py-1 transition ${
+                activeMode === 'iso_calendar'
+                  ? 'bg-stone-800 font-medium text-stone-100'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              ISO Calendar
+            </button>
+          </div>
         </div>
       </div>
 
@@ -488,6 +579,7 @@ export function LifeGridPage() {
               row={row}
               maxCols={grid.maxCols}
               zoom={zoom}
+              overlay={overlay}
               cellMetaById={cellMetaById}
               selectedId={selectedCell?.id ?? null}
               onSelect={(cell) => setSelectedCell(cell)}
@@ -646,16 +738,44 @@ export function LifeGridPage() {
               )}
             </section>
 
-            {/* Journal slot */}
-            <section className="rounded-xl border border-dashed border-stone-800 bg-stone-900/30 p-4">
-              <p className="text-xs font-medium text-stone-300">Weekly Journal (M3)</p>
-              <p className="mt-1 text-xs text-stone-500">
-                Historical journaling, mood/energy tracking, and Markdown notes for{' '}
-                <span className="font-mono text-stone-400">
-                  {selectedCell.primaryIsoWeek}
-                </span>{' '}
-                unlock in Milestone M3.
-              </p>
+            {/* Weekly Journal */}
+            <section className="space-y-2.5 rounded-xl border border-stone-800 bg-stone-900/40 p-4">
+              <div className="flex items-center justify-between">
+                <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase">
+                  <BookOpen className="h-3.5 w-3.5 text-emerald-300" />
+                  Weekly Journal
+                </h3>
+                {selectedMeta?.journal?.payload.moodScore && (
+                  <span className="text-[11px] text-stone-400">
+                    Mood {selectedMeta.journal.payload.moodScore}/5
+                  </span>
+                )}
+              </div>
+              {selectedMeta?.journal ? (
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium text-stone-100">
+                    {selectedMeta.journal.payload.title || 'Untitled week'}
+                  </p>
+                  <p className="line-clamp-3 text-xs text-stone-400">
+                    {selectedMeta.journal.payload.bodyMarkdown || 'No body text yet.'}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-stone-500">
+                  No entry recorded for{' '}
+                  <span className="font-mono text-stone-400">
+                    {selectedCell.primaryIsoWeek}
+                  </span>{' '}
+                  yet.
+                </p>
+              )}
+              <Link
+                to={`/journal/${selectedCell.primaryIsoWeek}`}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                {selectedMeta?.journal ? 'Open journal entry' : 'Write this week'}
+              </Link>
             </section>
           </div>
         </aside>

@@ -149,7 +149,7 @@ export function VaultSetupPage() {
           <button
             type="button"
             onClick={() => void logout()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-800 px-3 py-1.5 text-xs text-stone-400 hover:border-stone-600 hover:text-stone-200"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-stone-800 px-3 py-1.5 text-xs text-stone-400 hover:border-stone-600 hover:text-stone-200"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign out
@@ -331,8 +331,16 @@ export function VaultSetupPage() {
             </div>
 
             <div className="space-y-2">
-              <div className="rounded-xl border border-stone-700 bg-stone-950 p-4 font-mono text-sm leading-relaxed break-all tracking-wide text-emerald-300 select-all">
-                {recoveryKey}
+              <div
+                aria-label="Recovery key"
+                className="flex flex-wrap gap-x-2 gap-y-1.5 rounded-xl border border-stone-700 bg-stone-950 p-4 font-mono text-sm tracking-wide text-emerald-300 select-all"
+              >
+                {recoveryKey.split('-').map((group, idx, arr) => (
+                  <span key={`${group}-${idx}`} className="whitespace-nowrap">
+                    {group}
+                    {idx < arr.length - 1 ? '-' : ''}
+                  </span>
+                ))}
               </div>
               <div className="flex gap-2">
                 <button

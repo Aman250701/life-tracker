@@ -64,6 +64,9 @@ describe('SyncService', () => {
           makeMilestone('m1', 10n), // beyond truncated era cutoff 2n -> deferred!
         ]),
       },
+      journalEntry: {
+        findMany: jest.fn().mockResolvedValueOnce([]),
+      },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 
@@ -79,6 +82,7 @@ describe('SyncService', () => {
     const prisma = {
       lifeEra: { findMany: jest.fn() },
       lifeMilestone: { findMany: jest.fn() },
+      journalEntry: { findMany: jest.fn() },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 

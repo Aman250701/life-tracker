@@ -126,10 +126,15 @@ export function MilestoneModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="milestone-modal-title"
+    >
       <div className="w-full max-w-md rounded-2xl border border-stone-800 bg-stone-900 p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-stone-100">
+          <h2 id="milestone-modal-title" className="text-base font-semibold text-stone-100">
             {initial ? 'Edit Milestone' : 'New Life Milestone'}
           </h2>
           <button
@@ -144,8 +149,9 @@ export function MilestoneModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs text-stone-300">Milestone title</label>
+            <label htmlFor="ms-title" className="text-xs text-stone-300">Milestone title</label>
             <input
+              id="ms-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Graduated, Moved to new city, First marathon"
@@ -156,8 +162,9 @@ export function MilestoneModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Date (YYYY-MM-DD / MM / YYYY)</label>
+              <label htmlFor="ms-date" className="text-xs text-stone-300">Date (YYYY-MM-DD / MM / YYYY)</label>
               <input
+                id="ms-date"
                 value={exactDate}
                 onChange={(e) => {
                   setExactDate(e.target.value);
@@ -171,8 +178,9 @@ export function MilestoneModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Precision</label>
+              <label htmlFor="ms-precision" className="text-xs text-stone-300">Precision</label>
               <select
+                id="ms-precision"
                 value={datePrecision}
                 onChange={(e) => setDatePrecision(e.target.value as DatePrecision)}
                 className="input-base"
@@ -188,8 +196,9 @@ export function MilestoneModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Category</label>
+              <label htmlFor="ms-category" className="text-xs text-stone-300">Category</label>
               <select
+                id="ms-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="input-base"
@@ -202,8 +211,9 @@ export function MilestoneModal({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-stone-300">Importance (1–5)</label>
+              <label htmlFor="ms-importance" className="text-xs text-stone-300">Importance (1–5)</label>
               <input
+                id="ms-importance"
                 type="number"
                 min={1}
                 max={5}

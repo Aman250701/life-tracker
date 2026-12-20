@@ -177,14 +177,25 @@ export function TodayPage() {
       </div>
 
       <section className="rounded-xl border border-stone-800/80 bg-stone-900/30 p-5">
-        <div className="flex items-start gap-3">
-          <Sparkles className="mt-0.5 h-4 w-4 text-emerald-300" />
-          <div className="space-y-1 text-sm">
-            <p className="font-medium text-stone-200">Coming up next: Milestone M3</p>
-            <p className="text-stone-400">
-              Historical weekly journal with Markdown editor, mood/energy tags, backfill tracking across any era, and Life Grid density overlays.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Sparkles className="mt-0.5 h-4 w-4 text-emerald-300" />
+            <div className="space-y-1 text-sm">
+              <p className="font-medium text-stone-200">
+                Weekly Journal is live ({currentIsoWeek})
+              </p>
+              <p className="text-stone-400">
+                Capture this week&apos;s notes or backfill any earlier week across your eras — next up is M4 (Goals & Habits).
+              </p>
+            </div>
           </div>
+          <Link
+            to={`/journal/${currentIsoWeek}`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20"
+          >
+            Write {currentIsoWeek}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </section>
     </div>

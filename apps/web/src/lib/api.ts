@@ -1,6 +1,7 @@
 import {
   authSessionResponseSchema,
   healthResponseSchema,
+  journalEntryRecordSchema,
   lifeEraRecordSchema,
   lifeMilestoneRecordSchema,
   meResponseSchema,
@@ -12,6 +13,7 @@ import {
   type CiphertextEnvelopeV1,
   type DatePrecision,
   type HealthResponse,
+  type JournalEntryRecord,
   type LifeEraRecord,
   type LifeMilestoneRecord,
   type MeResponse,
@@ -384,4 +386,37 @@ export async function apiDeleteMilestone(
     { method: 'DELETE' },
   );
   return lifeMilestoneRecordSchema.parse(data);
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M3: Historical Weekly Journal
+// ---------------------------------------------------------------------------
+
+export async function apiUpsertWeeklyJournal(
+  periodKey: string,
+  payload: {
+    id: string;
+    datePrecision: DatePrecision;
+    isBackfilled: boolean;
+    keyVersion: number;
+    expectedVersion?: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<JournalEntryRecord> {
+  const data = await requestJson(`/journal/period/${encodeURIComponent(periodKey)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return journalEntryRecordSchema.parse(data);
+}
+
+export async function apiDeleteJournalEntry(
+  id: string,
+  expectedVersion: number,
+): Promise<JournalEntryRecord> {
+  const data = await requestJson(
+    `/journal/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE' },
+  );
+  return journalEntryRecordSchema.parse(data);
 }

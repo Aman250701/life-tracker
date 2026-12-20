@@ -34,7 +34,6 @@ function formatCountdown(totalSeconds: number | null): string {
 }
 
 const PLANNED_ITEMS = [
-  { label: 'Journal', badge: 'M3', icon: BookOpen },
   { label: 'Goals', badge: 'M4', icon: Target },
   { label: 'Habits', badge: 'M4', icon: CheckSquare },
   { label: 'Health', badge: 'M5', icon: HeartPulse },
@@ -63,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen bg-stone-950 text-stone-100">
       {/* Desktop sidebar */}
       <aside
-        className={`hidden shrink-0 flex-col border-r border-stone-800/80 bg-stone-950 transition-all md:flex ${
+        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-stone-800/80 bg-stone-950 transition-all md:flex ${
           collapsed ? 'w-[68px]' : 'w-60'
         }`}
       >
@@ -106,6 +105,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/life-grid" className={navLinkClass} title="Life Grid">
               <Grid3x3 className="h-4 w-4 shrink-0" />
               {!collapsed && <span>Life in Weeks</span>}
+            </NavLink>
+            <NavLink to="/journal" className={navLinkClass} title="Journal">
+              <BookOpen className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Journal</span>}
             </NavLink>
           </div>
 
@@ -228,7 +231,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         >
           <Grid3x3 className="h-4 w-4" />
-          Life Grid
+          Grid
+        </NavLink>
+        <NavLink
+          to="/journal"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-0.5 text-[11px] ${
+              isActive ? 'text-emerald-300' : 'text-stone-400'
+            }`
+          }
+        >
+          <BookOpen className="h-4 w-4" />
+          Journal
         </NavLink>
         <NavLink
           to="/settings"

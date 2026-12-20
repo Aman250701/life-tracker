@@ -249,13 +249,56 @@ export const lifeMilestoneRecordSchema = z.object({
 });
 export type LifeMilestoneRecord = z.infer<typeof lifeMilestoneRecordSchema>;
 
-export const SYNCABLE_ENTITIES = ['life_eras', 'life_milestones'] as const;
+export const SYNCABLE_ENTITIES = [
+  'life_eras',
+  'life_milestones',
+  'journal_entries',
+] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
+
+// ---------------------------------------------------------------------------
+// Milestone M3: Historical Weekly Journal
+// ---------------------------------------------------------------------------
+
+export const journalEntryPayloadSchema = z.object({
+  title: z.string().trim().max(160),
+  bodyMarkdown: z.string().max(100_000),
+  moodScore: z.number().int().min(1).max(5).nullable(),
+  energyScore: z.number().int().min(1).max(5).nullable(),
+  highlights: z.array(z.string().trim().min(1).max(300)).max(20),
+  lowlights: z.array(z.string().trim().min(1).max(300)).max(20),
+  gratitude: z.array(z.string().trim().min(1).max(300)).max(20),
+  location: z.string().trim().max(120).optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20),
+  weekStartDate: z.string().regex(PERIOD_KEY_PATTERNS.day).optional(),
+  weekEndDate: z.string().regex(PERIOD_KEY_PATTERNS.day).optional(),
+  wordCount: z.number().int().min(0),
+  links: z.array(z.string().max(120)).max(20).optional(),
+});
+export type JournalEntryPayload = z.infer<typeof journalEntryPayloadSchema>;
+
+export const journalEntryRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodType: journalPeriodTypeSchema,
+  periodKey: z.string().min(4).max(16),
+  occurredYear: z.number().int(),
+  datePrecision: datePrecisionSchema,
+  isBackfilled: z.boolean(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type JournalEntryRecord = z.infer<typeof journalEntryRecordSchema>;
 
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
     life_milestones: z.array(lifeMilestoneRecordSchema).optional(),
+    journal_entries: z.array(journalEntryRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),
