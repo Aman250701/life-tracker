@@ -1,25 +1,19 @@
-import type {
-  JournalEntryRecord,
-  LifeEraRecord,
-  LifeMilestoneRecord,
-} from '@life-tracker/contracts';
+import type { SyncableEntity } from '@life-tracker/contracts';
 
 /**
  * Ciphertext-only IndexedDB cache scoped by userId.
- * Zero decrypted plaintext is ever persisted to disk or browser storage.
+ * Generic across all SyncableEntity tables — zero plaintext ever touches disk.
  */
 const DB_NAME = 'life-tracker-encrypted-cache';
 const DB_VERSION = 1;
 const STORE_RECORDS = 'records';
 const STORE_META = 'meta';
 
-type CachedEntity = 'life_eras' | 'life_milestones' | 'journal_entries';
-
-interface CachedRow<T> {
+interface CachedRow {
   pk: string; // `${userId}:${entity}:${id}`
   userId: string;
-  entity: CachedEntity;
-  record: T;
+  entity: SyncableEntity;
+  record: { id: string };
 }
 
 interface MetaRow {
@@ -51,63 +45,56 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function loadCachedSnapshot(userId: string): Promise<{
-  cursor: string;
-  eras: LifeEraRecord[];
-  milestones: LifeMilestoneRecord[];
-  journalEntries: JournalEntryRecord[];
-}> {
-  if (!hasIndexedDb()) {
-    return { cursor: '0', eras: [], milestones: [], journalEntries: [] };
-  }
+export async function loadCachedEntities(
+  userId: string,
+  entities: readonly SyncableEntity[],
+): Promise<{ cursor: string; records: Record<string, unknown[]> }> {
+  const empty: Record<string, unknown[]> = {};
+  for (const e of entities) empty[e] = [];
+  if (!hasIndexedDb()) return { cursor: '0', records: empty };
+
   try {
     const db = await openDb();
     try {
       const tx = db.transaction([STORE_META, STORE_RECORDS], 'readonly');
       const metaStore = tx.objectStore(STORE_META);
-      const recordStore = tx.objectStore(STORE_RECORDS);
-      const index = recordStore.index('by_user_entity');
-
-      const readAll = <T>(entity: CachedEntity) =>
-        new Promise<T[]>((resolve) => {
-          const req = index.getAll([userId, entity]);
-          req.onsuccess = () => {
-            const rows = (req.result as CachedRow<T>[]) ?? [];
-            resolve(rows.map((r) => r.record));
-          };
-          req.onerror = () => resolve([]);
-        });
+      const index = tx.objectStore(STORE_RECORDS).index('by_user_entity');
 
       const cursorPromise = new Promise<string>((resolve) => {
         const req = metaStore.get(`cursor:${userId}`);
-        req.onsuccess = () => {
-          const row = req.result as MetaRow | undefined;
-          resolve(row?.value ?? '0');
-        };
+        req.onsuccess = () => resolve((req.result as MetaRow | undefined)?.value ?? '0');
         req.onerror = () => resolve('0');
       });
 
-      const [cursor, eras, milestones, journalEntries] = await Promise.all([
-        cursorPromise,
-        readAll<LifeEraRecord>('life_eras'),
-        readAll<LifeMilestoneRecord>('life_milestones'),
-        readAll<JournalEntryRecord>('journal_entries'),
-      ]);
-      return { cursor, eras, milestones, journalEntries };
+      const entries = await Promise.all(
+        entities.map(
+          (entity) =>
+            new Promise<[string, unknown[]]>((resolve) => {
+              const req = index.getAll([userId, entity]);
+              req.onsuccess = () => {
+                const rows = (req.result as CachedRow[]) ?? [];
+                resolve([entity, rows.map((r) => r.record)]);
+              };
+              req.onerror = () => resolve([entity, []]);
+            }),
+        ),
+      );
+
+      const records: Record<string, unknown[]> = {};
+      for (const [k, v] of entries) records[k] = v;
+      return { cursor: await cursorPromise, records };
     } finally {
       db.close();
     }
   } catch {
-    return { cursor: '0', eras: [], milestones: [], journalEntries: [] };
+    return { cursor: '0', records: empty };
   }
 }
 
-export async function saveCachedDelta(
+export async function saveCachedEntities(
   userId: string,
   cursor: string,
-  eras: LifeEraRecord[],
-  milestones: LifeMilestoneRecord[],
-  journalEntries: JournalEntryRecord[] = [],
+  changes: Partial<Record<SyncableEntity, Array<{ id: string }>>>,
 ): Promise<void> {
   if (!hasIndexedDb()) return;
   try {
@@ -118,31 +105,17 @@ export async function saveCachedDelta(
         const recordStore = tx.objectStore(STORE_RECORDS);
         const metaStore = tx.objectStore(STORE_META);
 
-        for (const era of eras) {
-          recordStore.put({
-            pk: `${userId}:life_eras:${era.id}`,
-            userId,
-            entity: 'life_eras',
-            record: era,
-          } satisfies CachedRow<LifeEraRecord>);
+        for (const [entity, rows] of Object.entries(changes)) {
+          if (!rows) continue;
+          for (const row of rows) {
+            recordStore.put({
+              pk: `${userId}:${entity}:${row.id}`,
+              userId,
+              entity: entity as SyncableEntity,
+              record: row,
+            } satisfies CachedRow);
+          }
         }
-        for (const milestone of milestones) {
-          recordStore.put({
-            pk: `${userId}:life_milestones:${milestone.id}`,
-            userId,
-            entity: 'life_milestones',
-            record: milestone,
-          } satisfies CachedRow<LifeMilestoneRecord>);
-        }
-        for (const entry of journalEntries) {
-          recordStore.put({
-            pk: `${userId}:journal_entries:${entry.id}`,
-            userId,
-            entity: 'journal_entries',
-            record: entry,
-          } satisfies CachedRow<JournalEntryRecord>);
-        }
-
         metaStore.put({ key: `cursor:${userId}`, value: cursor } satisfies MetaRow);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error ?? new Error('Cache write failed'));
@@ -151,6 +124,6 @@ export async function saveCachedDelta(
       db.close();
     }
   } catch {
-    // Non-fatal: app operates normally without cache.
+    // Non-fatal
   }
 }

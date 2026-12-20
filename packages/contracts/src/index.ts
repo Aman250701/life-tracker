@@ -253,6 +253,10 @@ export const SYNCABLE_ENTITIES = [
   'life_eras',
   'life_milestones',
   'journal_entries',
+  'goals',
+  'goal_check_ins',
+  'habits',
+  'habit_logs',
 ] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
 
@@ -294,11 +298,146 @@ export const journalEntryRecordSchema = z.object({
 });
 export type JournalEntryRecord = z.infer<typeof journalEntryRecordSchema>;
 
+// ---------------------------------------------------------------------------
+// Milestone M4: Cascading Goals & Habit Tracker
+// ---------------------------------------------------------------------------
+
+export const goalStatusSchema = z.enum([
+  'ACTIVE',
+  'COMPLETED',
+  'ARCHIVED',
+  'DROPPED',
+]);
+export type GoalStatus = z.infer<typeof goalStatusSchema>;
+
+export const goalPayloadSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  description: z.string().max(2000).optional(),
+  status: goalStatusSchema,
+  progressPct: z.number().min(0).max(100),
+  targetValue: z.number().finite().positive().nullable().optional(),
+  currentValue: z.number().finite().min(0).nullable().optional(),
+  unit: z.string().trim().max(24).optional(),
+  lifeArea: z.string().trim().max(40).optional(),
+  priority: z.number().int().min(1).max(5),
+  dueDate: z.string().regex(PERIOD_KEY_PATTERNS.day).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+});
+export type GoalPayload = z.infer<typeof goalPayloadSchema>;
+
+export const goalRecordSchema = z.object({
+  id: z.string().uuid(),
+  parentGoalId: z.string().uuid().nullable(),
+  granularity: goalGranularitySchema,
+  periodKey: z.string().min(4).max(16),
+  occurredYear: z.number().int(),
+  sortOrder: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type GoalRecord = z.infer<typeof goalRecordSchema>;
+
+export const goalCheckInPayloadSchema = z.object({
+  value: z.number().finite().nullable().optional(),
+  progressPct: z.number().min(0).max(100).optional(),
+  note: z.string().max(1000).optional(),
+  recordedAt: z.string().min(4).max(40).optional(),
+});
+export type GoalCheckInPayload = z.infer<typeof goalCheckInPayloadSchema>;
+
+export const goalCheckInRecordSchema = z.object({
+  id: z.string().uuid(),
+  goalId: z.string().uuid(),
+  periodKey: z.string().min(4).max(16),
+  occurredYear: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type GoalCheckInRecord = z.infer<typeof goalCheckInRecordSchema>;
+
+export const habitFrequencyTypeSchema = z.enum([
+  'daily',
+  'weekly_count',
+  'specific_days',
+]);
+export type HabitFrequencyType = z.infer<typeof habitFrequencyTypeSchema>;
+
+export const habitPayloadSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  description: z.string().max(500).optional(),
+  frequencyType: habitFrequencyTypeSchema,
+  targetCount: z.number().int().min(1).max(100),
+  targetDays: z.array(z.number().int().min(0).max(6)).max(7).optional(), // 0=Sun..6=Sat
+  unit: z.string().trim().max(24).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  lifeArea: z.string().trim().max(40).optional(),
+  startDate: z.string().regex(PERIOD_KEY_PATTERNS.day).optional(),
+});
+export type HabitPayload = z.infer<typeof habitPayloadSchema>;
+
+export const habitRecordSchema = z.object({
+  id: z.string().uuid(),
+  sortOrder: z.number().int(),
+  isArchived: z.boolean(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type HabitRecord = z.infer<typeof habitRecordSchema>;
+
+export const habitLogStatusSchema = z.enum([
+  'done',
+  'partial',
+  'skipped',
+  'missed',
+]);
+export type HabitLogStatus = z.infer<typeof habitLogStatusSchema>;
+
+export const habitLogPayloadSchema = z.object({
+  status: habitLogStatusSchema,
+  value: z.number().finite().min(0).nullable().optional(),
+  note: z.string().max(500).optional(),
+});
+export type HabitLogPayload = z.infer<typeof habitLogPayloadSchema>;
+
+export const habitLogRecordSchema = z.object({
+  id: z.string().uuid(),
+  habitId: z.string().uuid(),
+  periodKey: z.string().regex(PERIOD_KEY_PATTERNS.day),
+  occurredYear: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type HabitLogRecord = z.infer<typeof habitLogRecordSchema>;
+
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
     life_milestones: z.array(lifeMilestoneRecordSchema).optional(),
     journal_entries: z.array(journalEntryRecordSchema).optional(),
+    goals: z.array(goalRecordSchema).optional(),
+    goal_check_ins: z.array(goalCheckInRecordSchema).optional(),
+    habits: z.array(habitRecordSchema).optional(),
+    habit_logs: z.array(habitLogRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),

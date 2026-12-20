@@ -34,8 +34,6 @@ function formatCountdown(totalSeconds: number | null): string {
 }
 
 const PLANNED_ITEMS = [
-  { label: 'Goals', badge: 'M4', icon: Target },
-  { label: 'Habits', badge: 'M4', icon: CheckSquare },
   { label: 'Health', badge: 'M5', icon: HeartPulse },
   { label: 'Finance', badge: 'M6', icon: Wallet },
   { label: 'Travel', badge: 'M7', icon: Compass },
@@ -109,6 +107,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/journal" className={navLinkClass} title="Journal">
               <BookOpen className="h-4 w-4 shrink-0" />
               {!collapsed && <span>Journal</span>}
+            </NavLink>
+            <NavLink to="/goals" className={navLinkClass} title="Goals">
+              <Target className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Goals</span>}
+            </NavLink>
+            <NavLink to="/habits" className={navLinkClass} title="Habits">
+              <CheckSquare className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Habits</span>}
             </NavLink>
           </div>
 

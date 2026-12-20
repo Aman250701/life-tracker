@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowRight, CalendarDays, Flag, Layers, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Flag, Layers, Sparkles, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   computeLifeStats,
@@ -15,7 +15,7 @@ import { useVault } from '../context/VaultContext';
 export function TodayPage() {
   const { me } = useAuth();
   const { profile } = useVault();
-  const { eras, milestones } = useData();
+  const { eras, milestones, goals, habits, habitLogs, setHabitLog } = useData();
 
   const today = getTodayIsoDate();
   const currentIsoWeek = getIsoWeekKey(today);
@@ -29,6 +29,23 @@ export function TodayPage() {
   const recentMilestones = useMemo(
     () => [...milestones].reverse().slice(0, 5),
     [milestones],
+  );
+
+  const activeHabits = useMemo(() => habits.filter((h) => !h.isArchived), [habits]);
+  const todayLogs = useMemo(() => {
+    const m = new Map<string, (typeof habitLogs)[number]>();
+    for (const l of habitLogs) {
+      if (l.periodKey === today) m.set(l.habitId, l);
+    }
+    return m;
+  }, [habitLogs, today]);
+
+  const dailyGoals = useMemo(
+    () =>
+      goals.filter(
+        (g) => g.granularity === 'DAILY' && g.periodKey === today && g.payload.status === 'ACTIVE',
+      ),
+    [goals, today],
   );
 
   return (
@@ -97,6 +114,89 @@ export function TodayPage() {
           </Link>
         </section>
       )}
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="rounded-xl border border-stone-800 bg-stone-900/40 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-stone-300 uppercase">
+              <Check className="h-4 w-4 text-emerald-300" />
+              Today&apos;s Habits ({activeHabits.filter((h) => todayLogs.get(h.id)?.payload.status === 'done').length}/{activeHabits.length})
+            </h2>
+            <Link to="/habits" className="text-xs text-emerald-300 hover:underline">
+              All habits
+            </Link>
+          </div>
+          {activeHabits.length === 0 ? (
+            <p className="text-sm text-stone-500">Add habits to check them off daily right here.</p>
+          ) : (
+            <ul className="space-y-2">
+              {activeHabits.slice(0, 6).map((habit) => {
+                const log = todayLogs.get(habit.id);
+                const done = log?.payload.status === 'done';
+                const p = resolvePalette(habit.payload.color);
+                return (
+                  <li key={habit.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void setHabitLog({
+                          habitId: habit.id,
+                          periodKey: today,
+                          existing: log ?? null,
+                          payload: { status: done ? 'missed' : 'done', value: done ? 0 : 1 },
+                        })
+                      }
+                      className="flex w-full items-center justify-between rounded-lg border border-stone-800/80 bg-stone-950/60 px-3 py-2 text-left text-sm transition hover:border-stone-700"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className={`flex h-4 w-4 items-center justify-center rounded border ${
+                            done ? `${p.cellClass} text-stone-50` : 'border-stone-700'
+                          }`}
+                        >
+                          {done && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className={done ? 'text-stone-400 line-through' : 'text-stone-100'}>
+                          {habit.payload.name}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-stone-800 bg-stone-900/40 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-stone-300 uppercase">
+              <Target className="h-4 w-4 text-sky-300" />
+              Today&apos;s Goals ({dailyGoals.length})
+            </h2>
+            <Link to="/goals" className="text-xs text-emerald-300 hover:underline">
+              Manage
+            </Link>
+          </div>
+          {dailyGoals.length === 0 ? (
+            <p className="text-sm text-stone-500">No active daily goals set for {today}.</p>
+          ) : (
+            <ul className="space-y-2">
+              {dailyGoals.map((goal) => (
+                <li
+                  key={goal.id}
+                  className="flex items-center justify-between rounded-lg border border-stone-800/80 bg-stone-950/60 px-3 py-2 text-sm"
+                >
+                  <span className="truncate text-stone-100">{goal.payload.title}</span>
+                  <span className="font-mono text-xs text-emerald-300">
+                    {goal.payload.progressPct}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="rounded-xl border border-stone-800 bg-stone-900/40 p-5">
@@ -185,7 +285,7 @@ export function TodayPage() {
                 Weekly Journal is live ({currentIsoWeek})
               </p>
               <p className="text-stone-400">
-                Capture this week&apos;s notes or backfill any earlier week across your eras — next up is M4 (Goals & Habits).
+                Capture this week&apos;s notes or backfill any earlier week across your eras — next up is M5 (Health Records).
               </p>
             </div>
           </div>

@@ -9,10 +9,25 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  SYNCABLE_ENTITIES,
+  goalCheckInPayloadSchema,
+  goalPayloadSchema,
+  habitLogPayloadSchema,
+  habitPayloadSchema,
   journalEntryPayloadSchema,
   lifeEraPayloadSchema,
   lifeMilestonePayloadSchema,
+  type CiphertextEnvelopeV1,
   type DatePrecision,
+  type GoalCheckInPayload,
+  type GoalCheckInRecord,
+  type GoalGranularity,
+  type GoalPayload,
+  type GoalRecord,
+  type HabitLogPayload,
+  type HabitLogRecord,
+  type HabitPayload,
+  type HabitRecord,
   type JournalEntryPayload,
   type JournalEntryRecord,
   type JournalPeriodType,
@@ -20,20 +35,29 @@ import {
   type LifeEraRecord,
   type LifeMilestonePayload,
   type LifeMilestoneRecord,
+  type SyncableEntity,
 } from '@life-tracker/contracts';
 import { decryptJson, encryptJson, type AadContext } from '@life-tracker/crypto';
 import {
   apiCreateEra,
+  apiCreateGoal,
+  apiCreateGoalCheckIn,
+  apiCreateHabit,
   apiCreateMilestone,
   apiDeleteEra,
+  apiDeleteGoal,
+  apiDeleteHabit,
   apiDeleteJournalEntry,
   apiDeleteMilestone,
   apiDeltaSync,
   apiUpdateEra,
+  apiUpdateGoal,
+  apiUpdateHabit,
   apiUpdateMilestone,
+  apiUpsertHabitLog,
   apiUpsertWeeklyJournal,
 } from '../lib/api';
-import { loadCachedSnapshot, saveCachedDelta } from '../lib/encrypted-cache';
+import { loadCachedEntities, saveCachedEntities } from '../lib/encrypted-cache';
 import { useAuth } from './AuthContext';
 import { useVault } from './VaultContext';
 
@@ -70,12 +94,96 @@ export interface DecryptedJournalEntry {
   payload: JournalEntryPayload;
 }
 
+export interface DecryptedGoal {
+  id: string;
+  parentGoalId: string | null;
+  granularity: GoalGranularity;
+  periodKey: string;
+  occurredYear: number;
+  sortOrder: number;
+  version: number;
+  keyVersion: number;
+  payload: GoalPayload;
+}
+
+export interface DecryptedGoalCheckIn {
+  id: string;
+  goalId: string;
+  periodKey: string;
+  occurredYear: number;
+  version: number;
+  keyVersion: number;
+  payload: GoalCheckInPayload;
+}
+
+export interface DecryptedHabit {
+  id: string;
+  sortOrder: number;
+  isArchived: boolean;
+  version: number;
+  keyVersion: number;
+  payload: HabitPayload;
+}
+
+export interface DecryptedHabitLog {
+  id: string;
+  habitId: string;
+  periodKey: string;
+  occurredYear: number;
+  version: number;
+  keyVersion: number;
+  payload: HabitLogPayload;
+}
+
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline';
+
+interface BaseEncryptedRow {
+  id: string;
+  version: number;
+  keyVersion: number;
+  deletedAt: string | null;
+  encryptedPayload: CiphertextEnvelopeV1;
+}
+
+function recordAad(
+  userId: string,
+  tableName: string,
+  recordId: string,
+  keyVersion: number,
+): AadContext {
+  return { userId, tableName, recordId, fieldName: 'encrypted_payload', keyVersion };
+}
+
+async function applyEncryptedBatch<TRow extends BaseEncryptedRow, TOut>(
+  key: CryptoKey,
+  userId: string,
+  tableName: string,
+  rows: TRow[],
+  target: Map<string, TOut>,
+  parsePayload: (input: { row: TRow; raw: unknown }) => TOut,
+): Promise<void> {
+  for (const row of rows) {
+    if (row.deletedAt !== null) {
+      target.delete(row.id);
+      continue;
+    }
+    const raw = await decryptJson<unknown>(
+      key,
+      row.encryptedPayload,
+      recordAad(userId, tableName, row.id, row.keyVersion),
+    );
+    target.set(row.id, parsePayload({ row, raw }));
+  }
+}
 
 interface DataContextValue {
   eras: DecryptedLifeEra[];
   milestones: DecryptedLifeMilestone[];
   journalEntries: DecryptedJournalEntry[];
+  goals: DecryptedGoal[];
+  goalCheckIns: DecryptedGoalCheckIn[];
+  habits: DecryptedHabit[];
+  habitLogs: DecryptedHabitLog[];
   syncState: SyncState;
   lastSyncedAt: Date | null;
   syncError: string | null;
@@ -106,141 +214,40 @@ interface DataContextValue {
     payload: JournalEntryPayload;
   }) => Promise<DecryptedJournalEntry>;
   deleteJournalEntry: (entry: DecryptedJournalEntry) => Promise<void>;
+  saveGoal: (input: {
+    id?: string;
+    expectedVersion?: number;
+    parentGoalId: string | null;
+    granularity: GoalGranularity;
+    periodKey: string;
+    occurredYear: number;
+    sortOrder: number;
+    payload: GoalPayload;
+  }) => Promise<DecryptedGoal>;
+  deleteGoal: (goal: DecryptedGoal) => Promise<void>;
+  addGoalCheckIn: (input: {
+    goalId: string;
+    periodKey: string;
+    occurredYear: number;
+    payload: GoalCheckInPayload;
+  }) => Promise<DecryptedGoalCheckIn>;
+  saveHabit: (input: {
+    id?: string;
+    expectedVersion?: number;
+    sortOrder: number;
+    isArchived: boolean;
+    payload: HabitPayload;
+  }) => Promise<DecryptedHabit>;
+  deleteHabit: (habit: DecryptedHabit) => Promise<void>;
+  setHabitLog: (input: {
+    habitId: string;
+    periodKey: string;
+    existing?: DecryptedHabitLog | null;
+    payload: HabitLogPayload;
+  }) => Promise<DecryptedHabitLog>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
-
-function recordAad(
-  userId: string,
-  tableName: string,
-  recordId: string,
-  keyVersion: number,
-): AadContext {
-  return {
-    userId,
-    tableName,
-    recordId,
-    fieldName: 'encrypted_payload',
-    keyVersion,
-  };
-}
-
-function extractYear(dateStr: string): number {
-  return Number(dateStr.slice(0, 4));
-}
-
-async function decryptEraMap(
-  key: CryptoKey,
-  userId: string,
-  records: LifeEraRecord[],
-  target: Map<string, DecryptedLifeEra>,
-): Promise<void> {
-  for (const row of records) {
-    if (row.deletedAt !== null) {
-      target.delete(row.id);
-      continue;
-    }
-    const raw = await decryptJson<unknown>(
-      key,
-      row.encryptedPayload,
-      recordAad(userId, 'life_eras', row.id, row.keyVersion),
-    );
-    const payload = lifeEraPayloadSchema.parse(raw);
-    target.set(row.id, {
-      id: row.id,
-      startYear: row.startYear,
-      endYear: row.endYear,
-      datePrecision: row.datePrecision,
-      sortOrder: row.sortOrder,
-      version: row.version,
-      keyVersion: row.keyVersion,
-      payload,
-    });
-  }
-}
-
-async function decryptMilestoneMap(
-  key: CryptoKey,
-  userId: string,
-  records: LifeMilestoneRecord[],
-  target: Map<string, DecryptedLifeMilestone>,
-): Promise<void> {
-  for (const row of records) {
-    if (row.deletedAt !== null) {
-      target.delete(row.id);
-      continue;
-    }
-    const raw = await decryptJson<unknown>(
-      key,
-      row.encryptedPayload,
-      recordAad(userId, 'life_milestones', row.id, row.keyVersion),
-    );
-    const payload = lifeMilestonePayloadSchema.parse(raw);
-    target.set(row.id, {
-      id: row.id,
-      periodKey: row.periodKey,
-      occurredYear: row.occurredYear,
-      datePrecision: row.datePrecision,
-      version: row.version,
-      keyVersion: row.keyVersion,
-      payload,
-    });
-  }
-}
-
-async function decryptJournalMap(
-  key: CryptoKey,
-  userId: string,
-  records: JournalEntryRecord[],
-  target: Map<string, DecryptedJournalEntry>,
-): Promise<void> {
-  for (const row of records) {
-    if (row.deletedAt !== null) {
-      target.delete(row.id);
-      continue;
-    }
-    const raw = await decryptJson<unknown>(
-      key,
-      row.encryptedPayload,
-      recordAad(userId, 'journal_entries', row.id, row.keyVersion),
-    );
-    const payload = journalEntryPayloadSchema.parse(raw);
-    target.set(row.id, {
-      id: row.id,
-      periodType: row.periodType,
-      periodKey: row.periodKey,
-      occurredYear: row.occurredYear,
-      datePrecision: row.datePrecision,
-      isBackfilled: row.isBackfilled,
-      version: row.version,
-      keyVersion: row.keyVersion,
-      payload,
-    });
-  }
-}
-
-function sortEras(map: Map<string, DecryptedLifeEra>): DecryptedLifeEra[] {
-  return Array.from(map.values()).sort(
-    (a, b) => a.sortOrder - b.sortOrder || a.startYear - b.startYear,
-  );
-}
-
-function sortMilestones(
-  map: Map<string, DecryptedLifeMilestone>,
-): DecryptedLifeMilestone[] {
-  return Array.from(map.values()).sort(
-    (a, b) =>
-      a.occurredYear - b.occurredYear || a.periodKey.localeCompare(b.periodKey),
-  );
-}
-
-function sortJournal(
-  map: Map<string, DecryptedJournalEntry>,
-): DecryptedJournalEntry[] {
-  return Array.from(map.values()).sort((a, b) =>
-    b.periodKey.localeCompare(a.periodKey),
-  );
-}
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { me } = useAuth();
@@ -249,70 +256,123 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [eras, setEras] = useState<DecryptedLifeEra[]>([]);
   const [milestones, setMilestones] = useState<DecryptedLifeMilestone[]>([]);
   const [journalEntries, setJournalEntries] = useState<DecryptedJournalEntry[]>([]);
+  const [goals, setGoals] = useState<DecryptedGoal[]>([]);
+  const [goalCheckIns, setGoalCheckIns] = useState<DecryptedGoalCheckIn[]>([]);
+  const [habits, setHabits] = useState<DecryptedHabit[]>([]);
+  const [habitLogs, setHabitLogs] = useState<DecryptedHabitLog[]>([]);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const eraMapRef = useRef<Map<string, DecryptedLifeEra>>(new Map());
-  const milestoneMapRef = useRef<Map<string, DecryptedLifeMilestone>>(new Map());
-  const journalMapRef = useRef<Map<string, DecryptedJournalEntry>>(new Map());
+  const mapsRef = useRef({
+    eras: new Map<string, DecryptedLifeEra>(),
+    milestones: new Map<string, DecryptedLifeMilestone>(),
+    journal: new Map<string, DecryptedJournalEntry>(),
+    goals: new Map<string, DecryptedGoal>(),
+    checkIns: new Map<string, DecryptedGoalCheckIn>(),
+    habits: new Map<string, DecryptedHabit>(),
+    habitLogs: new Map<string, DecryptedHabitLog>(),
+  });
   const cursorRef = useRef<string>('0');
   const syncingRef = useRef(false);
+
+  const flushState = useCallback(() => {
+    const m = mapsRef.current;
+    setEras(
+      Array.from(m.eras.values()).sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.startYear - b.startYear,
+      ),
+    );
+    setMilestones(
+      Array.from(m.milestones.values()).sort(
+        (a, b) => a.occurredYear - b.occurredYear || a.periodKey.localeCompare(b.periodKey),
+      ),
+    );
+    setJournalEntries(
+      Array.from(m.journal.values()).sort((a, b) =>
+        b.periodKey.localeCompare(a.periodKey),
+      ),
+    );
+    setGoals(
+      Array.from(m.goals.values()).sort(
+        (a, b) => b.occurredYear - a.occurredYear || a.sortOrder - b.sortOrder,
+      ),
+    );
+    setGoalCheckIns(
+      Array.from(m.checkIns.values()).sort((a, b) =>
+        b.periodKey.localeCompare(a.periodKey),
+      ),
+    );
+    setHabits(Array.from(m.habits.values()).sort((a, b) => a.sortOrder - b.sortOrder));
+    setHabitLogs(
+      Array.from(m.habitLogs.values()).sort((a, b) =>
+        b.periodKey.localeCompare(a.periodKey),
+      ),
+    );
+  }, []);
+
+  const applyChanges = useCallback(
+    async (
+      key: CryptoKey,
+      userId: string,
+      changes: Record<string, unknown[] | undefined>,
+    ) => {
+      const m = mapsRef.current;
+      await applyEncryptedBatch<LifeEraRecord, DecryptedLifeEra>(
+        key, userId, 'life_eras', (changes.life_eras ?? []) as LifeEraRecord[], m.eras,
+        ({ row, raw }) => ({ id: row.id, startYear: row.startYear, endYear: row.endYear, datePrecision: row.datePrecision, sortOrder: row.sortOrder, version: row.version, keyVersion: row.keyVersion, payload: lifeEraPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<LifeMilestoneRecord, DecryptedLifeMilestone>(
+        key, userId, 'life_milestones', (changes.life_milestones ?? []) as LifeMilestoneRecord[], m.milestones,
+        ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: lifeMilestonePayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<JournalEntryRecord, DecryptedJournalEntry>(
+        key, userId, 'journal_entries', (changes.journal_entries ?? []) as JournalEntryRecord[], m.journal,
+        ({ row, raw }) => ({ id: row.id, periodType: row.periodType, periodKey: row.periodKey, occurredYear: row.occurredYear, datePrecision: row.datePrecision, isBackfilled: row.isBackfilled, version: row.version, keyVersion: row.keyVersion, payload: journalEntryPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<GoalRecord, DecryptedGoal>(
+        key, userId, 'goals', (changes.goals ?? []) as GoalRecord[], m.goals,
+        ({ row, raw }) => ({ id: row.id, parentGoalId: row.parentGoalId, granularity: row.granularity, periodKey: row.periodKey, occurredYear: row.occurredYear, sortOrder: row.sortOrder, version: row.version, keyVersion: row.keyVersion, payload: goalPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<GoalCheckInRecord, DecryptedGoalCheckIn>(
+        key, userId, 'goal_check_ins', (changes.goal_check_ins ?? []) as GoalCheckInRecord[], m.checkIns,
+        ({ row, raw }) => ({ id: row.id, goalId: row.goalId, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: goalCheckInPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<HabitRecord, DecryptedHabit>(
+        key, userId, 'habits', (changes.habits ?? []) as HabitRecord[], m.habits,
+        ({ row, raw }) => ({ id: row.id, sortOrder: row.sortOrder, isArchived: row.isArchived, version: row.version, keyVersion: row.keyVersion, payload: habitPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<HabitLogRecord, DecryptedHabitLog>(
+        key, userId, 'habit_logs', (changes.habit_logs ?? []) as HabitLogRecord[], m.habitLogs,
+        ({ row, raw }) => ({ id: row.id, habitId: row.habitId, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: habitLogPayloadSchema.parse(raw) }),
+      );
+    },
+    [],
+  );
 
   const syncNow = useCallback(async () => {
     if (!me || !vmkKey || syncingRef.current) return;
     syncingRef.current = true;
     setSyncState('syncing');
     setSyncError(null);
-
     try {
       let cursor = cursorRef.current;
       let hasMore = true;
       let loops = 0;
-
       while (hasMore && loops < 20) {
         loops += 1;
         const page = await apiDeltaSync(cursor, 500);
-        const eraBatch = page.changes.life_eras ?? [];
-        const milestoneBatch = page.changes.life_milestones ?? [];
-        const journalBatch = page.changes.journal_entries ?? [];
-
-        if (eraBatch.length > 0) {
-          await decryptEraMap(vmkKey, me.userId, eraBatch, eraMapRef.current);
-        }
-        if (milestoneBatch.length > 0) {
-          await decryptMilestoneMap(
-            vmkKey,
-            me.userId,
-            milestoneBatch,
-            milestoneMapRef.current,
-          );
-        }
-        if (journalBatch.length > 0) {
-          await decryptJournalMap(
-            vmkKey,
-            me.userId,
-            journalBatch,
-            journalMapRef.current,
-          );
-        }
-
+        await applyChanges(vmkKey, me.userId, page.changes);
         cursor = page.nextCursor;
         cursorRef.current = cursor;
         hasMore = page.hasMore;
-
-        await saveCachedDelta(
+        await saveCachedEntities(
           me.userId,
           cursor,
-          eraBatch,
-          milestoneBatch,
-          journalBatch,
+          page.changes as Partial<Record<SyncableEntity, Array<{ id: string }>>>,
         );
       }
-
-      setEras(sortEras(eraMapRef.current));
-      setMilestones(sortMilestones(milestoneMapRef.current));
-      setJournalEntries(sortJournal(journalMapRef.current));
+      flushState();
       setLastSyncedAt(new Date());
       setSyncState('synced');
     } catch (err) {
@@ -321,147 +381,86 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } finally {
       syncingRef.current = false;
     }
-  }, [me, vmkKey]);
+  }, [me, vmkKey, applyChanges, flushState]);
 
   useEffect(() => {
     if (!me || !vmkKey) {
-      eraMapRef.current = new Map();
-      milestoneMapRef.current = new Map();
-      journalMapRef.current = new Map();
+      mapsRef.current = {
+        eras: new Map(),
+        milestones: new Map(),
+        journal: new Map(),
+        goals: new Map(),
+        checkIns: new Map(),
+        habits: new Map(),
+        habitLogs: new Map(),
+      };
       cursorRef.current = '0';
-      setEras([]);
-      setMilestones([]);
-      setJournalEntries([]);
+      flushState();
       setSyncState('idle');
       setLastSyncedAt(null);
       setSyncError(null);
       return;
     }
-
     let cancelled = false;
-    async function hydrateAndSync() {
-      const snapshot = await loadCachedSnapshot(me!.userId);
+    async function hydrate() {
+      const snap = await loadCachedEntities(me!.userId, SYNCABLE_ENTITIES);
       if (cancelled) return;
-
-      const localEras = new Map<string, DecryptedLifeEra>();
-      const localMilestones = new Map<string, DecryptedLifeMilestone>();
-      const localJournal = new Map<string, DecryptedJournalEntry>();
       try {
-        await decryptEraMap(vmkKey!, me!.userId, snapshot.eras, localEras);
-        await decryptMilestoneMap(
-          vmkKey!,
-          me!.userId,
-          snapshot.milestones,
-          localMilestones,
-        );
-        await decryptJournalMap(
-          vmkKey!,
-          me!.userId,
-          snapshot.journalEntries,
-          localJournal,
-        );
-        if (!cancelled) {
-          eraMapRef.current = localEras;
-          milestoneMapRef.current = localMilestones;
-          journalMapRef.current = localJournal;
-          cursorRef.current = snapshot.cursor;
-          setEras(sortEras(localEras));
-          setMilestones(sortMilestones(localMilestones));
-          setJournalEntries(sortJournal(localJournal));
-        }
+        await applyChanges(vmkKey!, me!.userId, snap.records);
+        cursorRef.current = snap.cursor;
+        if (!cancelled) flushState();
       } catch {
         cursorRef.current = '0';
       }
-
-      if (!cancelled) {
-        await syncNow();
-      }
+      if (!cancelled) await syncNow();
     }
-
-    void hydrateAndSync();
+    void hydrate();
     return () => {
       cancelled = true;
     };
-  }, [me, vmkKey, syncNow]);
+  }, [me, vmkKey, applyChanges, flushState, syncNow]);
 
-  const saveEra = useCallback(
-    async (input: {
-      id?: string;
-      expectedVersion?: number;
-      sortOrder: number;
-      datePrecision: DatePrecision;
-      payload: LifeEraPayload;
-    }): Promise<DecryptedLifeEra> => {
+  const persistSingle = useCallback(
+    async (entity: SyncableEntity, row: { id: string }) => {
+      if (!me) return;
+      await saveCachedEntities(me.userId, cursorRef.current, { [entity]: [row] });
+      flushState();
+    },
+    [me, flushState],
+  );
+
+  const saveEra = useCallback<DataContextValue['saveEra']>(
+    async (input) => {
       if (!me || !vmkKey) throw new Error('Vault is locked');
       const payload = lifeEraPayloadSchema.parse(input.payload);
       const id = input.id ?? crypto.randomUUID();
-      const startYear = extractYear(payload.startDate);
-      const endYear = payload.endDate ? extractYear(payload.endDate) : null;
+      const startYear = Number(payload.startDate.slice(0, 4));
+      const endYear = payload.endDate ? Number(payload.endDate.slice(0, 4)) : null;
       const encryptedPayload = await encryptJson(
         vmkKey,
         payload,
         recordAad(me.userId, 'life_eras', id, keyVersion),
       );
-
       const saved =
         input.id && input.expectedVersion
-          ? await apiUpdateEra(id, {
-              startYear,
-              endYear,
-              datePrecision: input.datePrecision,
-              sortOrder: input.sortOrder,
-              keyVersion,
-              expectedVersion: input.expectedVersion,
-              encryptedPayload,
-            })
-          : await apiCreateEra({
-              id,
-              startYear,
-              endYear,
-              datePrecision: input.datePrecision,
-              sortOrder: input.sortOrder,
-              keyVersion,
-              encryptedPayload,
-            });
-
-      const next: DecryptedLifeEra = {
-        id: saved.id,
-        startYear: saved.startYear,
-        endYear: saved.endYear,
-        datePrecision: saved.datePrecision,
-        sortOrder: saved.sortOrder,
-        version: saved.version,
-        keyVersion: saved.keyVersion,
-        payload,
-      };
-      eraMapRef.current.set(next.id, next);
-      setEras(sortEras(eraMapRef.current));
-      await saveCachedDelta(me.userId, cursorRef.current, [saved], [], []);
+          ? await apiUpdateEra(id, { startYear, endYear, datePrecision: input.datePrecision, sortOrder: input.sortOrder, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+          : await apiCreateEra({ id, startYear, endYear, datePrecision: input.datePrecision, sortOrder: input.sortOrder, keyVersion, encryptedPayload });
+      const next: DecryptedLifeEra = { id: saved.id, startYear: saved.startYear, endYear: saved.endYear, datePrecision: saved.datePrecision, sortOrder: saved.sortOrder, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.eras.set(next.id, next);
+      await persistSingle('life_eras', saved);
       return next;
     },
-    [me, vmkKey, keyVersion],
+    [me, vmkKey, keyVersion, persistSingle],
   );
 
-  const deleteEra = useCallback(
-    async (era: DecryptedLifeEra) => {
-      if (!me) throw new Error('Not signed in');
-      const tombstone = await apiDeleteEra(era.id, era.version);
-      eraMapRef.current.delete(era.id);
-      setEras(sortEras(eraMapRef.current));
-      await saveCachedDelta(me.userId, cursorRef.current, [tombstone], [], []);
-    },
-    [me],
-  );
+  const deleteEra = useCallback(async (era: DecryptedLifeEra) => {
+    const tombstone = await apiDeleteEra(era.id, era.version);
+    mapsRef.current.eras.delete(era.id);
+    await persistSingle('life_eras', tombstone);
+  }, [persistSingle]);
 
-  const saveMilestone = useCallback(
-    async (input: {
-      id?: string;
-      expectedVersion?: number;
-      periodKey: string;
-      occurredYear: number;
-      datePrecision: DatePrecision;
-      payload: LifeMilestonePayload;
-    }): Promise<DecryptedLifeMilestone> => {
+  const saveMilestone = useCallback<DataContextValue['saveMilestone']>(
+    async (input) => {
       if (!me || !vmkKey) throw new Error('Vault is locked');
       const payload = lifeMilestonePayloadSchema.parse(input.payload);
       const id = input.id ?? crypto.randomUUID();
@@ -470,63 +469,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
         payload,
         recordAad(me.userId, 'life_milestones', id, keyVersion),
       );
-
       const saved =
         input.id && input.expectedVersion
-          ? await apiUpdateMilestone(id, {
-              periodKey: input.periodKey,
-              occurredYear: input.occurredYear,
-              datePrecision: input.datePrecision,
-              keyVersion,
-              expectedVersion: input.expectedVersion,
-              encryptedPayload,
-            })
-          : await apiCreateMilestone({
-              id,
-              periodKey: input.periodKey,
-              occurredYear: input.occurredYear,
-              datePrecision: input.datePrecision,
-              keyVersion,
-              encryptedPayload,
-            });
-
-      const next: DecryptedLifeMilestone = {
-        id: saved.id,
-        periodKey: saved.periodKey,
-        occurredYear: saved.occurredYear,
-        datePrecision: saved.datePrecision,
-        version: saved.version,
-        keyVersion: saved.keyVersion,
-        payload,
-      };
-      milestoneMapRef.current.set(next.id, next);
-      setMilestones(sortMilestones(milestoneMapRef.current));
-      await saveCachedDelta(me.userId, cursorRef.current, [], [saved], []);
+          ? await apiUpdateMilestone(id, { periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+          : await apiCreateMilestone({ id, periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, encryptedPayload });
+      const next: DecryptedLifeMilestone = { id: saved.id, periodKey: saved.periodKey, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.milestones.set(next.id, next);
+      await persistSingle('life_milestones', saved);
       return next;
     },
-    [me, vmkKey, keyVersion],
+    [me, vmkKey, keyVersion, persistSingle],
   );
 
-  const deleteMilestone = useCallback(
-    async (milestone: DecryptedLifeMilestone) => {
-      if (!me) throw new Error('Not signed in');
-      const tombstone = await apiDeleteMilestone(milestone.id, milestone.version);
-      milestoneMapRef.current.delete(milestone.id);
-      setMilestones(sortMilestones(milestoneMapRef.current));
-      await saveCachedDelta(me.userId, cursorRef.current, [], [tombstone], []);
-    },
-    [me],
-  );
+  const deleteMilestone = useCallback(async (milestone: DecryptedLifeMilestone) => {
+    const tombstone = await apiDeleteMilestone(milestone.id, milestone.version);
+    mapsRef.current.milestones.delete(milestone.id);
+    await persistSingle('life_milestones', tombstone);
+  }, [persistSingle]);
 
-  const saveWeeklyJournal = useCallback(
-    async (input: {
-      id?: string;
-      periodKey: string;
-      expectedVersion?: number;
-      datePrecision: DatePrecision;
-      isBackfilled: boolean;
-      payload: JournalEntryPayload;
-    }): Promise<DecryptedJournalEntry> => {
+  const saveWeeklyJournal = useCallback<DataContextValue['saveWeeklyJournal']>(
+    async (input) => {
       if (!me || !vmkKey) throw new Error('Vault is locked');
       const payload = journalEntryPayloadSchema.parse(input.payload);
       const id = input.id ?? crypto.randomUUID();
@@ -535,78 +497,142 @@ export function DataProvider({ children }: { children: ReactNode }) {
         payload,
         recordAad(me.userId, 'journal_entries', id, keyVersion),
       );
-
       const saved = await apiUpsertWeeklyJournal(input.periodKey, {
-        id,
-        datePrecision: input.datePrecision,
-        isBackfilled: input.isBackfilled,
-        keyVersion,
-        ...(input.expectedVersion !== undefined
-          ? { expectedVersion: input.expectedVersion }
-          : {}),
+        id, datePrecision: input.datePrecision, isBackfilled: input.isBackfilled, keyVersion,
+        ...(input.expectedVersion !== undefined ? { expectedVersion: input.expectedVersion } : {}),
         encryptedPayload,
       });
-
-      const next: DecryptedJournalEntry = {
-        id: saved.id,
-        periodType: saved.periodType,
-        periodKey: saved.periodKey,
-        occurredYear: saved.occurredYear,
-        datePrecision: saved.datePrecision,
-        isBackfilled: saved.isBackfilled,
-        version: saved.version,
-        keyVersion: saved.keyVersion,
-        payload,
-      };
-      journalMapRef.current.set(next.id, next);
-      setJournalEntries(sortJournal(journalMapRef.current));
-      await saveCachedDelta(me.userId, cursorRef.current, [], [], [saved]);
+      const next: DecryptedJournalEntry = { id: saved.id, periodType: saved.periodType, periodKey: saved.periodKey, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, isBackfilled: saved.isBackfilled, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.journal.set(next.id, next);
+      await persistSingle('journal_entries', saved);
       return next;
     },
-    [me, vmkKey, keyVersion],
+    [me, vmkKey, keyVersion, persistSingle],
   );
 
-  const deleteJournalEntry = useCallback(
-    async (entry: DecryptedJournalEntry) => {
-      if (!me) throw new Error('Not signed in');
-      const tombstone = await apiDeleteJournalEntry(entry.id, entry.version);
-      journalMapRef.current.delete(entry.id);
-      setJournalEntries(sortJournal(journalMapRef.current));
-      await saveCachedDelta(me.userId, cursorRef.current, [], [], [tombstone]);
+  const deleteJournalEntry = useCallback(async (entry: DecryptedJournalEntry) => {
+    const tombstone = await apiDeleteJournalEntry(entry.id, entry.version);
+    mapsRef.current.journal.delete(entry.id);
+    await persistSingle('journal_entries', tombstone);
+  }, [persistSingle]);
+
+  const saveGoal = useCallback<DataContextValue['saveGoal']>(
+    async (input) => {
+      if (!me || !vmkKey) throw new Error('Vault is locked');
+      const payload = goalPayloadSchema.parse(input.payload);
+      const id = input.id ?? crypto.randomUUID();
+      const encryptedPayload = await encryptJson(
+        vmkKey,
+        payload,
+        recordAad(me.userId, 'goals', id, keyVersion),
+      );
+      const saved =
+        input.id && input.expectedVersion
+          ? await apiUpdateGoal(id, { parentGoalId: input.parentGoalId, granularity: input.granularity, periodKey: input.periodKey, occurredYear: input.occurredYear, sortOrder: input.sortOrder, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+          : await apiCreateGoal({ id, parentGoalId: input.parentGoalId, granularity: input.granularity, periodKey: input.periodKey, occurredYear: input.occurredYear, sortOrder: input.sortOrder, keyVersion, encryptedPayload });
+      const next: DecryptedGoal = { id: saved.id, parentGoalId: saved.parentGoalId, granularity: saved.granularity, periodKey: saved.periodKey, occurredYear: saved.occurredYear, sortOrder: saved.sortOrder, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.goals.set(next.id, next);
+      await persistSingle('goals', saved);
+      return next;
     },
-    [me],
+    [me, vmkKey, keyVersion, persistSingle],
+  );
+
+  const deleteGoal = useCallback(async (goal: DecryptedGoal) => {
+    const tombstone = await apiDeleteGoal(goal.id, goal.version);
+    mapsRef.current.goals.delete(goal.id);
+    await persistSingle('goals', tombstone);
+  }, [persistSingle]);
+
+  const addGoalCheckIn = useCallback<DataContextValue['addGoalCheckIn']>(
+    async (input) => {
+      if (!me || !vmkKey) throw new Error('Vault is locked');
+      const payload = goalCheckInPayloadSchema.parse(input.payload);
+      const id = crypto.randomUUID();
+      const encryptedPayload = await encryptJson(
+        vmkKey,
+        payload,
+        recordAad(me.userId, 'goal_check_ins', id, keyVersion),
+      );
+      const saved = await apiCreateGoalCheckIn(input.goalId, {
+        id, periodKey: input.periodKey, occurredYear: input.occurredYear, keyVersion, encryptedPayload,
+      });
+      const next: DecryptedGoalCheckIn = { id: saved.id, goalId: saved.goalId, periodKey: saved.periodKey, occurredYear: saved.occurredYear, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.checkIns.set(next.id, next);
+      await persistSingle('goal_check_ins', saved);
+      return next;
+    },
+    [me, vmkKey, keyVersion, persistSingle],
+  );
+
+  const saveHabit = useCallback<DataContextValue['saveHabit']>(
+    async (input) => {
+      if (!me || !vmkKey) throw new Error('Vault is locked');
+      const payload = habitPayloadSchema.parse(input.payload);
+      const id = input.id ?? crypto.randomUUID();
+      const encryptedPayload = await encryptJson(
+        vmkKey,
+        payload,
+        recordAad(me.userId, 'habits', id, keyVersion),
+      );
+      const saved =
+        input.id && input.expectedVersion
+          ? await apiUpdateHabit(id, { sortOrder: input.sortOrder, isArchived: input.isArchived, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+          : await apiCreateHabit({ id, sortOrder: input.sortOrder, isArchived: input.isArchived, keyVersion, encryptedPayload });
+      const next: DecryptedHabit = { id: saved.id, sortOrder: saved.sortOrder, isArchived: saved.isArchived, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.habits.set(next.id, next);
+      await persistSingle('habits', saved);
+      return next;
+    },
+    [me, vmkKey, keyVersion, persistSingle],
+  );
+
+  const deleteHabit = useCallback(async (habit: DecryptedHabit) => {
+    const tombstone = await apiDeleteHabit(habit.id, habit.version);
+    mapsRef.current.habits.delete(habit.id);
+    await persistSingle('habits', tombstone);
+  }, [persistSingle]);
+
+  const setHabitLog = useCallback<DataContextValue['setHabitLog']>(
+    async (input) => {
+      if (!me || !vmkKey) throw new Error('Vault is locked');
+      const payload = habitLogPayloadSchema.parse(input.payload);
+      const id = input.existing?.id ?? crypto.randomUUID();
+      const encryptedPayload = await encryptJson(
+        vmkKey,
+        payload,
+        recordAad(me.userId, 'habit_logs', id, keyVersion),
+      );
+      const saved = await apiUpsertHabitLog(input.habitId, input.periodKey, {
+        id,
+        keyVersion,
+        ...(input.existing ? { expectedVersion: input.existing.version } : {}),
+        encryptedPayload,
+      });
+      const next: DecryptedHabitLog = { id: saved.id, habitId: saved.habitId, periodKey: saved.periodKey, occurredYear: saved.occurredYear, version: saved.version, keyVersion: saved.keyVersion, payload };
+      mapsRef.current.habitLogs.set(next.id, next);
+      await persistSingle('habit_logs', saved);
+      return next;
+    },
+    [me, vmkKey, keyVersion, persistSingle],
   );
 
   const value = useMemo<DataContextValue>(
     () => ({
-      eras,
-      milestones,
-      journalEntries,
-      syncState,
-      lastSyncedAt,
-      syncError,
-      syncNow,
-      saveEra,
-      deleteEra,
-      saveMilestone,
-      deleteMilestone,
-      saveWeeklyJournal,
-      deleteJournalEntry,
+      eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs,
+      syncState, lastSyncedAt, syncError, syncNow,
+      saveEra, deleteEra, saveMilestone, deleteMilestone,
+      saveWeeklyJournal, deleteJournalEntry,
+      saveGoal, deleteGoal, addGoalCheckIn,
+      saveHabit, deleteHabit, setHabitLog,
     }),
     [
-      eras,
-      milestones,
-      journalEntries,
-      syncState,
-      lastSyncedAt,
-      syncError,
-      syncNow,
-      saveEra,
-      deleteEra,
-      saveMilestone,
-      deleteMilestone,
-      saveWeeklyJournal,
-      deleteJournalEntry,
+      eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs,
+      syncState, lastSyncedAt, syncError, syncNow,
+      saveEra, deleteEra, saveMilestone, deleteMilestone,
+      saveWeeklyJournal, deleteJournalEntry,
+      saveGoal, deleteGoal, addGoalCheckIn,
+      saveHabit, deleteHabit, setHabitLog,
     ],
   );
 
@@ -615,8 +641,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
 export function useData(): DataContextValue {
   const ctx = useContext(DataContext);
-  if (!ctx) {
-    throw new Error('useData must be used inside DataProvider');
-  }
+  if (!ctx) throw new Error('useData must be used inside DataProvider');
   return ctx;
 }

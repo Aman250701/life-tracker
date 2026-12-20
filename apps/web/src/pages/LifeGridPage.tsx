@@ -1,12 +1,14 @@
-import { memo, useMemo, useState, type FormEvent } from 'react';
 import {
-  BookOpen,
-  Edit3,
-  Flag,
-  Layers,
-  Plus,
-  X,
-} from 'lucide-react';
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from 'react';
+import { BookOpen, Edit3, Flag, Layers, Plus, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   buildLifeGrid,
@@ -63,24 +65,25 @@ function milestoneMatchesCell(
   return dateRangesOverlap(cell.startDate, cell.endDate, pStart, pEnd);
 }
 
+/**
+ * Memoized row component: receives ONLY primitive `selectedCol` (-1 when unselected),
+ * never `hoveredCell` or inline closures — so hovering triggers 0 row re-renders
+ * and selecting triggers at most 2 row re-renders.
+ */
 const GridRowView = memo(function GridRowView({
   row,
   maxCols,
   zoom,
   overlay,
   cellMetaById,
-  selectedId,
-  onSelect,
-  onHover,
+  selectedCol,
 }: {
   row: LifeGridRow;
   maxCols: number;
   zoom: ZoomMode;
   overlay: OverlayMode;
   cellMetaById: Map<string, CellMeta>;
-  selectedId: string | null;
-  onSelect: (cell: LifeWeekCell) => void;
-  onHover: (cell: LifeWeekCell | null) => void;
+  selectedCol: number;
 }) {
   const cellSize =
     zoom === 'year'
@@ -100,12 +103,16 @@ const GridRowView = memo(function GridRowView({
       : 'grid gap-[3px]';
 
   return (
-    <div className={zoom === 'year' ? 'flex flex-col gap-3' : 'flex items-center gap-1.5'}>
+    <div
+      className={
+        zoom === 'year' ? 'flex flex-col gap-3' : 'flex items-center gap-1.5'
+      }
+    >
       <div
         className={
           zoom === 'year'
             ? 'font-mono text-xs font-medium text-stone-300'
-            : 'w-12 shrink-0 pr-1 text-right font-mono text-[10px] leading-none text-stone-500'
+            : 'w-10 shrink-0 pr-1 text-right font-mono text-[10px] leading-none text-stone-500 select-none'
         }
       >
         {zoom === 'life' && row.age % 5 !== 0 ? (
@@ -123,7 +130,7 @@ const GridRowView = memo(function GridRowView({
           const meta = cellMetaById.get(cell.id);
           const hasMilestone = (meta?.milestones.length ?? 0) > 0;
           const eraPalette = meta?.era ? resolvePalette(meta.era.payload.color) : null;
-          const isSelected = selectedId === cell.id;
+          const isSelected = selectedCol === cell.colIndex;
 
           let tone = 'bg-stone-900 border-stone-800/80';
           if (cell.state === 'pre_birth') {
@@ -160,10 +167,9 @@ const GridRowView = memo(function GridRowView({
             <button
               key={cell.id}
               type="button"
+              data-cell-id={cell.id}
               aria-label={`Week ${cell.weekInRow}, ${cell.startDate} to ${cell.endDate}`}
-              onClick={() => onSelect(cell)}
-              onMouseEnter={() => onHover(cell)}
-              className={`relative border transition-transform hover:z-10 hover:scale-125 ${cellSize} ${tone} ${
+              className={`relative border outline-none hover:z-10 hover:outline hover:outline-1 hover:outline-stone-200/90 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${cellSize} ${tone} ${
                 cell.state === 'current'
                   ? 'ring-2 ring-emerald-300 ring-offset-1 ring-offset-stone-950'
                   : ''
@@ -175,7 +181,7 @@ const GridRowView = memo(function GridRowView({
             >
               {hasMilestone && (
                 <span
-                  className={`absolute inset-0 m-auto rounded-full bg-amber-300 ${
+                  className={`pointer-events-none absolute inset-0 m-auto rounded-full bg-amber-300 ${
                     zoom === 'year'
                       ? 'h-2.5 w-2.5'
                       : zoom === 'decade'
@@ -185,11 +191,70 @@ const GridRowView = memo(function GridRowView({
                 />
               )}
               {zoom === 'year' && !hasMilestone && (
-                <span className="font-mono text-stone-300/80">{cell.weekInRow}</span>
+                <span className="pointer-events-none font-mono text-stone-300/80">
+                  {cell.weekInRow}
+                </span>
               )}
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+});
+
+const GridHoverBar = memo(function GridHoverBar({
+  cell,
+  meta,
+}: {
+  cell: LifeWeekCell | null;
+  meta: CellMeta | undefined;
+}) {
+  return (
+    <div className="flex h-9 items-center justify-between gap-3 overflow-hidden rounded-lg border border-stone-800/80 bg-stone-900/40 px-3.5 text-xs">
+      <div className="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap text-stone-300">
+        {cell ? (
+          <>
+            <span className="font-mono text-emerald-300">
+              {cell.startDate} → {cell.endDate}
+            </span>
+            <span>
+              Age {cell.age} · Wk {cell.weekInRow}
+            </span>
+            <span className="font-mono text-stone-400">{cell.primaryIsoWeek}</span>
+            {meta?.era && (
+              <span className="truncate text-stone-200">
+                Era: <strong>{meta.era.payload.title}</strong>
+              </span>
+            )}
+            {(meta?.milestones.length ?? 0) > 0 && (
+              <span className="text-amber-300">
+                {meta?.milestones.length} milestone
+                {meta?.milestones.length === 1 ? '' : 's'}
+              </span>
+            )}
+            {meta?.journal && (
+              <span className="text-emerald-200">
+                Journal{meta.journal.payload.moodScore ? ` · Mood ${meta.journal.payload.moodScore}` : ''}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-stone-500">
+            Hover any week to inspect · Click a week to open the drawer.
+          </span>
+        )}
+      </div>
+      <div className="hidden shrink-0 items-center gap-3 text-[11px] text-stone-500 sm:flex">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-stone-700" /> Past
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" /> Now
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-300" /> Milestone
+        </span>
       </div>
     </div>
   );
@@ -230,6 +295,17 @@ export function LifeGridPage() {
     defaultPeriodKey?: string;
   }>({ open: false });
 
+  const hoverRafRef = useRef<number | null>(null);
+  const pendingHoverIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hoverRafRef.current !== null) {
+        window.cancelAnimationFrame(hoverRafRef.current);
+      }
+    };
+  }, []);
+
   const activeMode: GridMode = modeOverride ?? profile?.gridMode ?? 'birthday_52';
 
   const grid = useMemo(() => {
@@ -254,7 +330,16 @@ export function LifeGridPage() {
     );
   }, [grid, zoom, focusYear]);
 
-  // Pre-compute era + milestone + journal overlay lookup for all visible rows
+  const cellById = useMemo(() => {
+    const map = new Map<string, LifeWeekCell>();
+    for (const row of visibleRows) {
+      for (const cell of row.cells) {
+        map.set(cell.id, cell);
+      }
+    }
+    return map;
+  }, [visibleRows]);
+
   const cellMetaById = useMemo(() => {
     const map = new Map<string, CellMeta>();
     if (visibleRows.length === 0) return map;
@@ -301,6 +386,38 @@ export function LifeGridPage() {
     return map;
   }, [visibleRows, eras, milestones, journalEntries]);
 
+  const handleGridMouseMove = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '[data-cell-id]',
+      );
+      const id = target?.dataset.cellId ?? null;
+      if (id === pendingHoverIdRef.current) return;
+      pendingHoverIdRef.current = id;
+
+      if (hoverRafRef.current !== null) return;
+      hoverRafRef.current = window.requestAnimationFrame(() => {
+        hoverRafRef.current = null;
+        const nextId = pendingHoverIdRef.current;
+        setHoveredCell(nextId ? cellById.get(nextId) ?? null : null);
+      });
+    },
+    [cellById],
+  );
+
+  const handleGridClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+        '[data-cell-id]',
+      );
+      const id = target?.dataset.cellId;
+      if (!id) return;
+      const cell = cellById.get(id);
+      if (cell) setSelectedCell(cell);
+    },
+    [cellById],
+  );
+
   async function handleSaveBirthDate(event: FormEvent) {
     event.preventDefault();
     if (!profile) return;
@@ -328,8 +445,6 @@ export function LifeGridPage() {
           </h1>
           <p className="mt-2 text-sm text-stone-400">
             Your birth date is encrypted client-side in your browser before being stored in NeonDB.
-            Every week from birth through your {profile?.horizonYears ?? 85}-year horizon will be
-            rendered interactively.
           </p>
           <form onSubmit={(e) => void handleSaveBirthDate(e)} className="mt-6 flex flex-wrap gap-3">
             <input
@@ -354,13 +469,12 @@ export function LifeGridPage() {
   }
 
   const activeHover = hoveredCell ?? selectedCell;
-  const activeHoverMeta = activeHover ? cellMetaById.get(activeHover.id) : undefined;
   const selectedMeta = selectedCell ? cellMetaById.get(selectedCell.id) : undefined;
   const birthYear = Number(profile.birthDate.slice(0, 4));
   const maxYear = birthYear + profile.horizonYears - 1;
 
   return (
-    <div className="relative flex flex-col gap-6 px-4 py-6 md:px-8">
+    <div className="relative flex flex-col gap-5 px-4 py-6 md:px-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-[0.18em] text-emerald-300 uppercase">
@@ -409,7 +523,6 @@ export function LifeGridPage() {
         </div>
       </header>
 
-      {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-800 bg-stone-900/50 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-stone-800 bg-stone-950 p-0.5 text-xs">
@@ -441,9 +554,7 @@ export function LifeGridPage() {
                 ←
               </button>
               <span className="min-w-[78px] text-center font-mono text-stone-200">
-                {zoom === 'decade'
-                  ? `${Math.floor(focusYear / 10) * 10}s`
-                  : focusYear}
+                {zoom === 'decade' ? `${Math.floor(focusYear / 10) * 10}s` : focusYear}
               </span>
               <button
                 type="button"
@@ -503,7 +614,6 @@ export function LifeGridPage() {
         </div>
       </div>
 
-      {/* User-defined eras legend */}
       {eras.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {eras.map((era) => {
@@ -526,51 +636,19 @@ export function LifeGridPage() {
         </div>
       )}
 
-      {/* Live hover readout bar */}
-      <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-800/80 bg-stone-900/40 px-3.5 py-1.5 text-xs">
-        {activeHover ? (
-          <div className="flex flex-wrap items-center gap-3 text-stone-300">
-            <span className="font-mono text-emerald-300">
-              {activeHover.startDate} → {activeHover.endDate}
-            </span>
-            <span>
-              Age {activeHover.age} · Wk {activeHover.weekInRow}
-            </span>
-            <span className="font-mono text-stone-400">{activeHover.primaryIsoWeek}</span>
-            {activeHoverMeta?.era && (
-              <span className="text-stone-200">
-                Era: <strong>{activeHoverMeta.era.payload.title}</strong>
-              </span>
-            )}
-            {(activeHoverMeta?.milestones.length ?? 0) > 0 && (
-              <span className="text-amber-300">
-                {activeHoverMeta?.milestones.length} milestone
-                {activeHoverMeta?.milestones.length === 1 ? '' : 's'}
-              </span>
-            )}
-          </div>
-        ) : (
-          <span className="text-stone-500">
-            Hover any week to preview · Click a week to open the Inspector drawer.
-          </span>
-        )}
-        <div className="flex items-center gap-3 text-[11px] text-stone-500">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-[2px] bg-stone-700" /> Past
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-[2px] bg-emerald-400" /> Now
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-300" /> Milestone
-          </span>
-        </div>
-      </div>
+      <GridHoverBar
+        cell={activeHover}
+        meta={activeHover ? cellMetaById.get(activeHover.id) : undefined}
+      />
 
-      {/* Interactive Grid */}
       <div
-        className="overflow-x-auto rounded-2xl border border-stone-800 bg-stone-950 p-4"
-        onMouseLeave={() => setHoveredCell(null)}
+        className="overflow-x-auto rounded-2xl border border-stone-800 bg-stone-950 p-4 [contain:layout_style_paint]"
+        onMouseMove={handleGridMouseMove}
+        onClick={handleGridClick}
+        onMouseLeave={() => {
+          pendingHoverIdRef.current = null;
+          setHoveredCell(null);
+        }}
       >
         <div className="inline-flex flex-col gap-[3px]">
           {visibleRows.map((row) => (
@@ -581,15 +659,16 @@ export function LifeGridPage() {
               zoom={zoom}
               overlay={overlay}
               cellMetaById={cellMetaById}
-              selectedId={selectedCell?.id ?? null}
-              onSelect={(cell) => setSelectedCell(cell)}
-              onHover={(cell) => setHoveredCell(cell)}
+              selectedCol={
+                selectedCell && selectedCell.rowIndex === row.rowIndex
+                  ? selectedCell.colIndex
+                  : -1
+              }
             />
           ))}
         </div>
       </div>
 
-      {/* Week Inspector Drawer */}
       {selectedCell && (
         <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-stone-800 bg-stone-950 shadow-2xl">
           <div className="flex items-start justify-between border-b border-stone-800 p-5">
@@ -618,7 +697,6 @@ export function LifeGridPage() {
           </div>
 
           <div className="flex-1 space-y-6 overflow-y-auto p-5">
-            {/* Overlapping Eras */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
@@ -677,7 +755,6 @@ export function LifeGridPage() {
               )}
             </section>
 
-            {/* Milestones */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold tracking-wide text-stone-400 uppercase">
@@ -738,7 +815,6 @@ export function LifeGridPage() {
               )}
             </section>
 
-            {/* Weekly Journal */}
             <section className="space-y-2.5 rounded-xl border border-stone-800 bg-stone-900/40 p-4">
               <div className="flex items-center justify-between">
                 <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-stone-300 uppercase">

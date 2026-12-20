@@ -67,6 +67,10 @@ describe('SyncService', () => {
       journalEntry: {
         findMany: jest.fn().mockResolvedValueOnce([]),
       },
+      goal: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      goalCheckIn: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      habit: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      habitLog: { findMany: jest.fn().mockResolvedValueOnce([]) },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 
@@ -83,6 +87,10 @@ describe('SyncService', () => {
       lifeEra: { findMany: jest.fn() },
       lifeMilestone: { findMany: jest.fn() },
       journalEntry: { findMany: jest.fn() },
+      goal: { findMany: jest.fn() },
+      goalCheckIn: { findMany: jest.fn() },
+      habit: { findMany: jest.fn() },
+      habitLog: { findMany: jest.fn() },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 

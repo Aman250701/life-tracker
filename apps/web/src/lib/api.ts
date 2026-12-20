@@ -1,5 +1,9 @@
 import {
   authSessionResponseSchema,
+  goalCheckInRecordSchema,
+  goalRecordSchema,
+  habitLogRecordSchema,
+  habitRecordSchema,
   healthResponseSchema,
   journalEntryRecordSchema,
   lifeEraRecordSchema,
@@ -12,6 +16,11 @@ import {
   type AuthSessionResponse,
   type CiphertextEnvelopeV1,
   type DatePrecision,
+  type GoalCheckInRecord,
+  type GoalGranularity,
+  type GoalRecord,
+  type HabitLogRecord,
+  type HabitRecord,
   type HealthResponse,
   type JournalEntryRecord,
   type LifeEraRecord,
@@ -419,4 +428,132 @@ export async function apiDeleteJournalEntry(
     { method: 'DELETE' },
   );
   return journalEntryRecordSchema.parse(data);
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M4: Cascading Goals & Habit Tracker
+// ---------------------------------------------------------------------------
+
+export async function apiCreateGoal(payload: {
+  id: string;
+  parentGoalId: string | null;
+  granularity: GoalGranularity;
+  periodKey: string;
+  occurredYear: number;
+  sortOrder: number;
+  keyVersion: number;
+  encryptedPayload: CiphertextEnvelopeV1;
+}): Promise<GoalRecord> {
+  const data = await requestJson('/goals', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return goalRecordSchema.parse(data);
+}
+
+export async function apiUpdateGoal(
+  id: string,
+  payload: {
+    parentGoalId: string | null;
+    granularity: GoalGranularity;
+    periodKey: string;
+    occurredYear: number;
+    sortOrder: number;
+    keyVersion: number;
+    expectedVersion: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<GoalRecord> {
+  const data = await requestJson(`/goals/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return goalRecordSchema.parse(data);
+}
+
+export async function apiDeleteGoal(
+  id: string,
+  expectedVersion: number,
+): Promise<GoalRecord> {
+  const data = await requestJson(
+    `/goals/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE' },
+  );
+  return goalRecordSchema.parse(data);
+}
+
+export async function apiCreateGoalCheckIn(
+  goalId: string,
+  payload: {
+    id: string;
+    periodKey: string;
+    occurredYear: number;
+    keyVersion: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<GoalCheckInRecord> {
+  const data = await requestJson(`/goals/${encodeURIComponent(goalId)}/check-ins`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return goalCheckInRecordSchema.parse(data);
+}
+
+export async function apiCreateHabit(payload: {
+  id: string;
+  sortOrder: number;
+  isArchived: boolean;
+  keyVersion: number;
+  encryptedPayload: CiphertextEnvelopeV1;
+}): Promise<HabitRecord> {
+  const data = await requestJson('/habits', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return habitRecordSchema.parse(data);
+}
+
+export async function apiUpdateHabit(
+  id: string,
+  payload: {
+    sortOrder: number;
+    isArchived: boolean;
+    keyVersion: number;
+    expectedVersion: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<HabitRecord> {
+  const data = await requestJson(`/habits/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return habitRecordSchema.parse(data);
+}
+
+export async function apiDeleteHabit(
+  id: string,
+  expectedVersion: number,
+): Promise<HabitRecord> {
+  const data = await requestJson(
+    `/habits/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`,
+    { method: 'DELETE' },
+  );
+  return habitRecordSchema.parse(data);
+}
+
+export async function apiUpsertHabitLog(
+  habitId: string,
+  periodKey: string,
+  payload: {
+    id: string;
+    keyVersion: number;
+    expectedVersion?: number;
+    encryptedPayload: CiphertextEnvelopeV1;
+  },
+): Promise<HabitLogRecord> {
+  const data = await requestJson(
+    `/habits/${encodeURIComponent(habitId)}/logs/${encodeURIComponent(periodKey)}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+  );
+  return habitLogRecordSchema.parse(data);
 }
