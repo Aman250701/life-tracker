@@ -336,8 +336,8 @@ export function FinancePage() {
                       <XAxis dataKey="month" stroke="#78716c" fontSize={11} />
                       <YAxis stroke="#78716c" fontSize={11} />
                       <Tooltip contentStyle={{ backgroundColor: '#1c1917', border: '1px solid #44403c', borderRadius: '8px', fontSize: '12px' }} />
-                      <Bar dataKey="income" fill="#34d399" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="expense" fill="#fb7185" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="income" fill="#34d399" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="expense" fill="#fb7185" radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -360,7 +360,7 @@ export function FinancePage() {
                       <XAxis dataKey="month" stroke="#78716c" fontSize={11} />
                       <YAxis stroke="#78716c" fontSize={11} />
                       <Tooltip contentStyle={{ backgroundColor: '#1c1917', border: '1px solid #44403c', borderRadius: '8px', fontSize: '12px' }} />
-                      <Line type="monotone" dataKey="netWorth" stroke="#60a5fa" strokeWidth={2} dot={{ r: 3 }} />
+                      <Line type="monotone" dataKey="netWorth" stroke="#60a5fa" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -436,7 +436,7 @@ export function FinancePage() {
             <h2 className="text-xs font-semibold tracking-wide text-stone-300 uppercase">Accounts</h2>
             <form onSubmit={(e) => void handleAddAccount(e)} className="grid gap-2 sm:grid-cols-4">
               <input value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Account name" className="input-base sm:col-span-2 text-xs" required />
-              <select value={accType} onChange={(e) => setAccType(e.target.value as FinanceAccountType)} className="input-base text-xs">
+              <select aria-label="Account type" value={accType} onChange={(e) => setAccType(e.target.value as FinanceAccountType)} className="input-base text-xs">
                 <option value="savings">Savings</option>
                 <option value="checking">Checking</option>
                 <option value="credit">Credit</option>
@@ -476,7 +476,7 @@ export function FinancePage() {
             <h2 className="text-xs font-semibold tracking-wide text-stone-300 uppercase">Categories</h2>
             <form onSubmit={(e) => void handleAddCategory(e)} className="flex gap-2">
               <input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="e.g. Groceries, Salary" className="input-base text-xs" required />
-              <select value={catKind} onChange={(e) => setCatKind(e.target.value as 'income' | 'expense')} className="input-base max-w-[110px] text-xs">
+              <select aria-label="Category type" value={catKind} onChange={(e) => setCatKind(e.target.value as 'income' | 'expense')} className="input-base max-w-[110px] text-xs">
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
               </select>

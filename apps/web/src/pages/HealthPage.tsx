@@ -229,9 +229,9 @@ export function HealthPage() {
                     fontSize: '12px',
                   }}
                 />
-                <Line type="monotone" dataKey="value" stroke="#34d399" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="value" stroke="#34d399" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
                 {chartMetric === 'blood_pressure' && (
-                  <Line type="monotone" dataKey="diastolic" stroke="#60a5fa" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="diastolic" stroke="#60a5fa" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
                 )}
               </LineChart>
             </ResponsiveContainer>
