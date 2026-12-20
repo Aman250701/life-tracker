@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { KeyRound, LockOpen, LogOut } from 'lucide-react';
+import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useVault } from '../context/VaultContext';
 
@@ -72,14 +73,13 @@ export function VaultUnlockPage() {
               <label htmlFor="unlockPw" className="block text-xs font-medium text-zinc-300">
                 Vault Passphrase
               </label>
-              <input
+              <PasswordInput
                 id="unlockPw"
-                type="password"
                 autoFocus
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
                 placeholder="Enter your Vault Passphrase"
-                className="input-base py-2.5"
+                inputClassName="input-base py-2.5"
                 required
               />
             </div>
@@ -103,13 +103,12 @@ export function VaultUnlockPage() {
                 <label htmlFor="newPassphrase" className="block text-xs font-medium text-zinc-300">
                   New Vault Passphrase
                 </label>
-                <input
+                <PasswordInput
                   id="newPassphrase"
-                  type="password"
                   value={newPassphrase}
                   onChange={(e) => setNewPassphrase(e.target.value)}
                   placeholder="At least 12 characters"
-                  className="input-base py-2.5"
+                  inputClassName="input-base py-2.5"
                   required
                 />
               </div>
@@ -117,13 +116,12 @@ export function VaultUnlockPage() {
                 <label htmlFor="confirmNewPw" className="block text-xs font-medium text-zinc-300">
                   Confirm new Vault Passphrase
                 </label>
-                <input
+                <PasswordInput
                   id="confirmNewPw"
-                  type="password"
                   value={confirmNew}
                   onChange={(e) => setConfirmNew(e.target.value)}
                   placeholder="Repeat new Vault Passphrase"
-                  className="input-base py-2.5"
+                  inputClassName="input-base py-2.5"
                   required
                 />
               </div>

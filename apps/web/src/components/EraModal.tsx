@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Layers } from 'lucide-react';
-import type { DatePrecision } from '@life-tracker/contracts';
+import { expandPartialDate, type DatePrecision } from '@life-tracker/contracts';
 import type { DecryptedLifeEra } from '../context/DataContext';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { ModalDialog } from './ModalDialog';
+import {
+  adaptDateForPrecision,
+  isValidPartialDate,
+  PartialDateInput,
+} from './PartialDateInput';
 import { COLOR_PALETTE } from './color-palette';
 
 interface EraModalProps {
@@ -35,36 +40,52 @@ export function EraModal({
   onSave,
   onDelete,
 }: EraModalProps) {
+  const initialPrecision: DatePrecision = initial?.datePrecision ?? 'MONTH';
   const [title, setTitle] = useState(initial?.payload.title ?? '');
   const [description, setDescription] = useState(initial?.payload.description ?? '');
   const [color, setColor] = useState(initial?.payload.color ?? COLOR_PALETTE[0]!.hex);
+  const [datePrecision, setDatePrecision] = useState<DatePrecision>(initialPrecision);
   const [startDate, setStartDate] = useState(
-    initial?.payload.startDate ?? defaultStartDate ?? '2020-01',
+    adaptDateForPrecision(
+      initial?.payload.startDate ?? defaultStartDate ?? '2020-01',
+      initialPrecision,
+    ),
   );
-  const [endDate, setEndDate] = useState(initial?.payload.endDate ?? '');
-  const [datePrecision, setDatePrecision] = useState<DatePrecision>(
-    initial?.datePrecision ?? 'MONTH',
+  const [isOngoing, setIsOngoing] = useState(initial ? initial.payload.endDate === null : false);
+  const [endDate, setEndDate] = useState(
+    initial?.payload.endDate
+      ? adaptDateForPrecision(initial.payload.endDate, initialPrecision)
+      : '',
   );
   const [location, setLocation] = useState(initial?.payload.location ?? '');
   const [tagsRaw, setTagsRaw] = useState(initial?.payload.tags?.join(', ') ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  function handlePrecisionChange(next: DatePrecision) {
+    setDatePrecision(next);
+    setStartDate((prev) => adaptDateForPrecision(prev, next, defaultStartDate));
+    setEndDate((prev) => (prev ? adaptDateForPrecision(prev, next) : ''));
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
 
     const trimmedStart = startDate.trim();
-    const trimmedEnd = endDate.trim();
-    if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(trimmedStart)) {
-      setError('Start date must be YYYY, YYYY-MM, or YYYY-MM-DD.');
+    const trimmedEnd = isOngoing ? '' : endDate.trim();
+    if (!isValidPartialDate(trimmedStart)) {
+      setError('Pick a valid start date.');
       return;
     }
-    if (trimmedEnd && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(trimmedEnd)) {
-      setError('End date must be YYYY, YYYY-MM, or YYYY-MM-DD (or empty for ongoing).');
+    if (trimmedEnd && !isValidPartialDate(trimmedEnd)) {
+      setError('Pick a valid end date, or check "Ongoing".');
       return;
     }
-    if (trimmedEnd && trimmedEnd < trimmedStart) {
+    if (
+      trimmedEnd &&
+      expandPartialDate(trimmedEnd, 'end') < expandPartialDate(trimmedStart, 'start')
+    ) {
       setError('End date cannot be earlier than start date.');
       return;
     }
@@ -123,41 +144,13 @@ export function EraModal({
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label htmlFor="era-start" className="text-xs font-medium text-zinc-300">
-              Start (YYYY / MM / DD)
-            </label>
-            <input
-              id="era-start"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              placeholder="2019-07"
-              className="input-base font-mono"
-              required
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="era-end" className="text-xs font-medium text-zinc-300">
-              End (blank = ongoing)
-            </label>
-            <input
-              id="era-end"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              placeholder="2023-05"
-              className="input-base font-mono"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
             <label htmlFor="era-precision" className="text-xs font-medium text-zinc-300">
               Date precision
             </label>
             <select
               id="era-precision"
               value={datePrecision}
-              onChange={(e) => setDatePrecision(e.target.value as DatePrecision)}
+              onChange={(e) => handlePrecisionChange(e.target.value as DatePrecision)}
               className="input-base"
             >
               <option value="EXACT">Exact day</option>
@@ -177,6 +170,48 @@ export function EraModal({
               onChange={(e) => setLocation(e.target.value)}
               placeholder="City / Region"
               className="input-base"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label htmlFor="era-start" className="text-xs font-medium text-zinc-300">
+              Start date
+            </label>
+            <PartialDateInput
+              id="era-start"
+              value={startDate}
+              precision={datePrecision}
+              onChange={setStartDate}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <label htmlFor="era-end" className="text-xs font-medium text-zinc-300">
+                End date
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-400">
+                <input
+                  type="checkbox"
+                  checked={isOngoing}
+                  onChange={(e) => {
+                    setIsOngoing(e.target.checked);
+                    if (e.target.checked) setEndDate('');
+                  }}
+                  className="accent-emerald-500"
+                />
+                Ongoing
+              </label>
+            </div>
+            <PartialDateInput
+              id="era-end"
+              value={isOngoing ? '' : endDate}
+              precision={datePrecision}
+              onChange={setEndDate}
+              disabled={isOngoing}
+              placeholder="Present"
             />
           </div>
         </div>
@@ -229,7 +264,7 @@ export function EraModal({
         </div>
 
         {error && (
-          <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
             {error}
           </p>
         )}

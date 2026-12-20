@@ -18,13 +18,19 @@ export function parseMajorToMinor(input: string): number {
 }
 
 export function formatMinor(amountMinor: number, currency = 'INR'): string {
-  const locale = currency.toUpperCase() === 'INR' ? 'en-IN' : 'en-US';
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amountMinor / 100);
+  const normalized = currency.trim().toUpperCase();
+  const safeCurrency = /^[A-Z]{3}$/.test(normalized) ? normalized : 'INR';
+  const locale = safeCurrency === 'INR' ? 'en-IN' : 'en-US';
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: safeCurrency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amountMinor / 100);
+  } catch {
+    return `${safeCurrency} ${(amountMinor / 100).toFixed(2)}`;
+  }
 }
 
 export interface SummarizableTransaction {

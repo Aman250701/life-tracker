@@ -70,6 +70,8 @@ import {
   apiDeleteEra,
   apiDeleteFinanceAccount,
   apiDeleteFinanceBudget,
+  apiDeleteFinanceCategory,
+  apiDeleteFinanceNetWorth,
   apiDeleteFinanceTransaction,
   apiDeleteGoal,
   apiDeleteHabit,
@@ -319,6 +321,7 @@ interface DataContextValue {
   createFinanceAccount: (payload: FinanceAccountPayload) => Promise<void>;
   deleteFinanceAccount: (account: DecryptedFinanceAccount) => Promise<void>;
   createFinanceCategory: (payload: FinanceCategoryPayload) => Promise<void>;
+  deleteFinanceCategory: (category: DecryptedFinanceCategory) => Promise<void>;
   saveFinanceTransaction: (input: {
     id?: string;
     expectedVersion?: number;
@@ -331,6 +334,7 @@ interface DataContextValue {
   createFinanceBudget: (input: { periodKey: string; occurredYear: number; payload: FinanceBudgetPayload }) => Promise<void>;
   deleteFinanceBudget: (b: DecryptedFinanceBudget) => Promise<void>;
   upsertFinanceNetWorth: (input: { periodKey: string; existing?: DecryptedFinanceNetWorth | null; payload: FinanceNetWorthPayload }) => Promise<void>;
+  deleteFinanceNetWorth: (snapshot: DecryptedFinanceNetWorth) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -378,12 +382,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const m = mapsRef.current;
     setEras(
       Array.from(m.eras.values()).sort(
-        (a, b) => a.sortOrder - b.sortOrder || a.startYear - b.startYear,
+        (a, b) =>
+          a.sortOrder - b.sortOrder ||
+          a.startYear - b.startYear ||
+          a.payload.startDate.localeCompare(b.payload.startDate),
       ),
     );
     setMilestones(
       Array.from(m.milestones.values()).sort(
-        (a, b) => a.occurredYear - b.occurredYear || a.periodKey.localeCompare(b.periodKey),
+        (a, b) =>
+          a.occurredYear - b.occurredYear ||
+          (a.payload.exactDate ?? a.periodKey).localeCompare(
+            b.payload.exactDate ?? b.periodKey,
+          ),
       ),
     );
     setJournalEntries(
@@ -821,6 +832,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await persistSingle('finance_categories', saved);
   }, [me, vmkKey, keyVersion, persistSingle]);
 
+  const deleteFinanceCategory = useCallback(async (category: DecryptedFinanceCategory) => {
+    const tombstone = await apiDeleteFinanceCategory(category.id, category.version);
+    mapsRef.current.fCategories.delete(category.id);
+    await persistSingle('finance_categories', tombstone);
+  }, [persistSingle]);
+
   const saveFinanceTransaction = useCallback<DataContextValue['saveFinanceTransaction']>(async (input) => {
     if (!me || !vmkKey) throw new Error('Vault is locked');
     const payload = financeTransactionPayloadSchema.parse(input.payload);
@@ -865,6 +882,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await persistSingle('finance_net_worth_snapshots', saved);
   }, [me, vmkKey, keyVersion, persistSingle]);
 
+  const deleteFinanceNetWorth = useCallback(async (snapshot: DecryptedFinanceNetWorth) => {
+    const tombstone = await apiDeleteFinanceNetWorth(snapshot.id, snapshot.version);
+    mapsRef.current.fNetWorth.delete(snapshot.id);
+    await persistSingle('finance_net_worth_snapshots', tombstone);
+  }, [persistSingle]);
+
   const value = useMemo<DataContextValue>(
     () => ({
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
@@ -875,9 +898,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveGoal, deleteGoal, addGoalCheckIn,
       saveHabit, deleteHabit, setHabitLog,
       saveHealthRecord, deleteHealthRecord,
-      createFinanceAccount, deleteFinanceAccount, createFinanceCategory,
+      createFinanceAccount, deleteFinanceAccount, createFinanceCategory, deleteFinanceCategory,
       saveFinanceTransaction, deleteFinanceTransaction,
-      createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth,
+      createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
     }),
     [
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
@@ -888,9 +911,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveGoal, deleteGoal, addGoalCheckIn,
       saveHabit, deleteHabit, setHabitLog,
       saveHealthRecord, deleteHealthRecord,
-      createFinanceAccount, deleteFinanceAccount, createFinanceCategory,
+      createFinanceAccount, deleteFinanceAccount, createFinanceCategory, deleteFinanceCategory,
       saveFinanceTransaction, deleteFinanceTransaction,
-      createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth,
+      createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
     ],
   );
 

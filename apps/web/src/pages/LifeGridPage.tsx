@@ -16,6 +16,7 @@ import {
   dateRangesOverlap,
   expandPartialDate,
   getTodayIsoDate,
+  parseIsoDate,
   type GridMode,
   type LifeGridRow,
   type LifeWeekCell,
@@ -471,7 +472,17 @@ export function LifeGridPage() {
     if (!profile) return;
     setBirthError(null);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDraft)) {
-      setBirthError('Pick a valid birth date (YYYY-MM-DD).');
+      setBirthError('Pick a valid birth date.');
+      return;
+    }
+    try {
+      parseIsoDate(birthDraft);
+    } catch {
+      setBirthError('Pick a valid calendar birth date.');
+      return;
+    }
+    if (birthDraft > today) {
+      setBirthError('Birth date cannot be in the future.');
       return;
     }
     setSavingBirth(true);
@@ -498,6 +509,7 @@ export function LifeGridPage() {
             <input
               aria-label="Birth date"
               type="date"
+              max={today}
               value={birthDraft}
               onChange={(e) => setBirthDraft(e.target.value)}
               className="input-base max-w-[220px]"

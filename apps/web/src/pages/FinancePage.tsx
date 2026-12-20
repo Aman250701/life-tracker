@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Plus, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { Edit3, Plus, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -15,6 +15,7 @@ import {
 import {
   formatMinor,
   getTodayIsoDate,
+  parseIsoDate,
   parseMajorToMinor,
   summarizeCashflow,
   type FinanceAccountType,
@@ -22,7 +23,7 @@ import {
 import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
 import { ModalDialog } from '../components/ModalDialog';
 import { COLOR_PALETTE, resolvePalette } from '../components/color-palette';
-import { useData } from '../context/DataContext';
+import { useData, type DecryptedFinanceTransaction } from '../context/DataContext';
 import { useVault } from '../context/VaultContext';
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'net-worth';
@@ -38,11 +39,13 @@ export function FinancePage() {
     createFinanceAccount,
     deleteFinanceAccount,
     createFinanceCategory,
+    deleteFinanceCategory,
     saveFinanceTransaction,
     deleteFinanceTransaction,
     createFinanceBudget,
     deleteFinanceBudget,
     upsertFinanceNetWorth,
+    deleteFinanceNetWorth,
   } = useData();
 
   const currency = profile?.baseCurrency ?? 'INR';
@@ -55,6 +58,7 @@ export function FinancePage() {
 
   // Quick modal state
   const [txOpen, setTxOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<DecryptedFinanceTransaction | null>(null);
   const [txType, setTxType] = useState<'income' | 'expense' | 'transfer'>('expense');
   const [txAmount, setTxAmount] = useState('');
   const [txDate, setTxDate] = useState(today);
@@ -72,6 +76,7 @@ export function FinancePage() {
 
   const [catName, setCatName] = useState('');
   const [catKind, setCatKind] = useState<'income' | 'expense'>('expense');
+  const [catError, setCatError] = useState<string | null>(null);
 
   const [budgetLabel, setBudgetLabel] = useState('');
   const [budgetLimit, setBudgetLimit] = useState('');
@@ -171,6 +176,34 @@ export function FinancePage() {
     });
   }, [monthTxns, search, catById]);
 
+  function openNewTx() {
+    setEditingTx(null);
+    setTxType('expense');
+    setTxAmount('');
+    setTxDate(today);
+    setTxMerchant('');
+    setTxDesc('');
+    setTxAccountId('');
+    setTxToAccountId('');
+    setTxCategoryId('');
+    setTxError(null);
+    setTxOpen(true);
+  }
+
+  function openEditTx(tx: DecryptedFinanceTransaction) {
+    setEditingTx(tx);
+    setTxType(tx.payload.type);
+    setTxAmount((tx.payload.amountMinor / 100).toFixed(2));
+    setTxDate(tx.payload.exactDate ?? `${tx.periodKey}-01`);
+    setTxMerchant(tx.payload.merchant ?? '');
+    setTxDesc(tx.payload.description ?? '');
+    setTxAccountId(tx.payload.accountId ?? '');
+    setTxToAccountId(tx.payload.toAccountId ?? '');
+    setTxCategoryId(tx.payload.categoryId ?? '');
+    setTxError(null);
+    setTxOpen(true);
+  }
+
   async function handleSaveTx(e: FormEvent) {
     e.preventDefault();
     setTxError(null);
@@ -182,29 +215,38 @@ export function FinancePage() {
       setTxError(err instanceof Error ? err.message : 'Invalid amount');
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(txDate)) {
-      setTxError('Use YYYY-MM-DD date format');
+    try {
+      parseIsoDate(txDate);
+    } catch {
+      setTxError('Pick a valid transaction date.');
+      return;
+    }
+    if (txType === 'transfer' && txAccountId && txAccountId === txToAccountId) {
+      setTxError('Source and destination accounts must be different.');
       return;
     }
     setBusy(true);
     try {
       await saveFinanceTransaction({
+        id: editingTx?.id,
+        expectedVersion: editingTx?.version,
         periodKey: txDate.slice(0, 7),
         occurredYear: Number(txDate.slice(0, 4)),
         datePrecision: 'EXACT',
         payload: {
           type: txType,
           amountMinor,
-          currency,
+          currency: editingTx?.payload.currency ?? currency,
           accountId: txAccountId || null,
           toAccountId: txType === 'transfer' ? txToAccountId || null : null,
-          categoryId: txCategoryId || null,
+          categoryId: txType === 'transfer' ? null : txCategoryId || null,
           merchant: txMerchant.trim() || undefined,
           description: txDesc.trim() || undefined,
           exactDate: txDate,
         },
       });
       setTxOpen(false);
+      setEditingTx(null);
       setTxAmount('');
       setTxMerchant('');
       setTxDesc('');
@@ -246,6 +288,7 @@ export function FinancePage() {
 
   async function handleAddCategory(e: FormEvent) {
     e.preventDefault();
+    setCatError(null);
     if (!catName.trim()) return;
     setBusy(true);
     try {
@@ -255,6 +298,8 @@ export function FinancePage() {
         color: COLOR_PALETTE[financeCategories.length % COLOR_PALETTE.length]!.hex,
       });
       setCatName('');
+    } catch (err) {
+      setCatError(err instanceof Error ? err.message : 'Failed to create category');
     } finally {
       setBusy(false);
     }
@@ -350,17 +395,12 @@ export function FinancePage() {
             aria-label="Filter month"
             type="month"
             value={monthFilter}
-            onChange={(e) => setMonthFilter(e.target.value)}
+            onChange={(e) => {
+              if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonthFilter(e.target.value);
+            }}
             className="input-base max-w-[155px] text-xs"
           />
-          <button
-            type="button"
-            onClick={() => {
-              setTxError(null);
-              setTxOpen(true);
-            }}
-            className="btn-primary"
-          >
+          <button type="button" onClick={openNewTx} className="btn-primary">
             <Plus className="h-3.5 w-3.5" />
             Add transaction
           </button>
@@ -521,6 +561,14 @@ export function FinancePage() {
                       {tx.payload.type === 'income' ? '+' : tx.payload.type === 'expense' ? '-' : ''}
                       {formatMinor(tx.payload.amountMinor, tx.payload.currency)}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => openEditTx(tx)}
+                      aria-label={`Edit transaction ${tx.payload.merchant || tx.payload.description || tx.payload.type}`}
+                      className="rounded-md p-1.5 text-zinc-400 transition hover:bg-white/[0.08] hover:text-zinc-100"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
                     <ConfirmDeleteButton
                       compact
                       ariaLabel="Delete transaction"
@@ -539,7 +587,7 @@ export function FinancePage() {
           <section className="card-surface space-y-4 p-5">
             <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-300 uppercase">Accounts</h2>
             <form onSubmit={(e) => void handleAddAccount(e)} className="grid gap-2 sm:grid-cols-4">
-              <input value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Account name" className="input-base text-xs sm:col-span-2" required />
+              <input aria-label="Account name" value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Account name" className="input-base text-xs sm:col-span-2" required />
               <select aria-label="Account type" value={accType} onChange={(e) => setAccType(e.target.value as FinanceAccountType)} className="input-base text-xs">
                 <option value="savings">Savings</option>
                 <option value="checking">Checking</option>
@@ -548,7 +596,7 @@ export function FinancePage() {
                 <option value="investment">Investment</option>
                 <option value="loan">Loan</option>
               </select>
-              <input value={accOpening} onChange={(e) => setAccOpening(e.target.value)} placeholder="Opening" className="input-base text-xs" />
+              <input aria-label="Opening balance" value={accOpening} onChange={(e) => setAccOpening(e.target.value)} placeholder="Opening bal." className="input-base text-xs" />
               {accError && <p role="alert" className="text-xs text-rose-300 sm:col-span-4">{accError}</p>}
               <button type="submit" disabled={busy} className="btn-primary sm:col-span-4">
                 Add account
@@ -582,17 +630,24 @@ export function FinancePage() {
           <section className="card-surface space-y-4 p-5">
             <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-300 uppercase">Categories</h2>
             <form onSubmit={(e) => void handleAddCategory(e)} className="flex gap-2">
-              <input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="e.g. Groceries, Salary" className="input-base text-xs" required />
+              <input aria-label="Category name" value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="e.g. Groceries, Salary" className="input-base text-xs" required />
               <select aria-label="Category type" value={catKind} onChange={(e) => setCatKind(e.target.value as 'income' | 'expense')} className="input-base max-w-[115px] text-xs">
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
               </select>
               <button type="submit" disabled={busy} className="btn-primary">Add</button>
             </form>
+            {catError && <p role="alert" className="text-xs text-rose-300">{catError}</p>}
             <div className="flex flex-wrap gap-2">
               {financeCategories.map((c) => (
-                <span key={c.id} className="rounded-full border border-white/10 bg-[#0b0c0e]/75 px-3 py-1 text-xs text-zinc-200">
-                  {c.payload.name} <span className="text-zinc-500">({c.payload.kind})</span>
+                <span key={c.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0b0c0e]/75 py-1 pl-3 pr-1.5 text-xs text-zinc-200">
+                  <span>{c.payload.name}</span>
+                  <span className="text-zinc-500">({c.payload.kind})</span>
+                  <ConfirmDeleteButton
+                    compact
+                    ariaLabel={`Delete category ${c.payload.name}`}
+                    onConfirm={() => deleteFinanceCategory(c)}
+                  />
                 </span>
               ))}
             </div>
@@ -706,7 +761,7 @@ export function FinancePage() {
         <section className="card-surface space-y-4 p-5">
           <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-300 uppercase">Net Worth Snapshot</h2>
           <form onSubmit={(e) => void handleSaveNetWorth(e)} className="flex flex-wrap gap-2">
-            <input aria-label="Snapshot month" type="month" value={nwMonth} onChange={(e) => setNwMonth(e.target.value)} className="input-base max-w-[155px] text-xs" required />
+            <input aria-label="Snapshot month" type="month" value={nwMonth} onChange={(e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) setNwMonth(e.target.value); }} className="input-base max-w-[155px] text-xs" required />
             <input value={nwAssets} onChange={(e) => setNwAssets(e.target.value)} placeholder="Total assets" className="input-base max-w-[160px] text-xs" required />
             <input value={nwLiab} onChange={(e) => setNwLiab(e.target.value)} placeholder="Total liabilities" className="input-base max-w-[160px] text-xs" required />
             <button type="submit" disabled={busy} className="btn-primary">Save snapshot</button>
@@ -736,6 +791,11 @@ export function FinancePage() {
                       <span className="font-mono font-medium tabular-nums text-sky-300">
                         {formatMinor(s.payload.netWorthMinor, s.payload.currency)}
                       </span>
+                      <ConfirmDeleteButton
+                        compact
+                        ariaLabel={`Delete net worth snapshot ${s.periodKey}`}
+                        onConfirm={() => deleteFinanceNetWorth(s)}
+                      />
                     </div>
                   </li>
                 );
@@ -747,10 +807,13 @@ export function FinancePage() {
 
       {txOpen && (
         <ModalDialog
-          title="Add Transaction"
+          title={editingTx ? 'Edit Transaction' : 'Add Transaction'}
           subtitle="Amounts are encrypted as integer minor units in the browser."
           icon={<Wallet className="h-4 w-4 text-emerald-300" />}
-          onClose={() => setTxOpen(false)}
+          onClose={() => {
+            setTxOpen(false);
+            setEditingTx(null);
+          }}
         >
           <form onSubmit={(e) => void handleSaveTx(e)} className="space-y-3.5">
             <div className="segmented-track grid w-full grid-cols-3 text-xs">
@@ -758,7 +821,10 @@ export function FinancePage() {
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setTxType(t)}
+                  onClick={() => {
+                    setTxType(t);
+                    setTxCategoryId('');
+                  }}
                   className={`rounded-md py-1.5 capitalize transition ${
                     txType === t
                       ? 'bg-emerald-500/20 font-medium text-emerald-200'
@@ -804,7 +870,13 @@ export function FinancePage() {
                   <span>Category</span>
                   <select value={txCategoryId} onChange={(e) => setTxCategoryId(e.target.value)} className="input-base text-xs">
                     <option value="">None</option>
-                    {financeCategories.map((c) => <option key={c.id} value={c.id}>{c.payload.name}</option>)}
+                    {financeCategories
+                      .filter((c) => c.payload.kind === txType)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.payload.name}
+                        </option>
+                      ))}
                   </select>
                 </label>
               )}
@@ -819,7 +891,7 @@ export function FinancePage() {
               </p>
             )}
             <button type="submit" disabled={busy} className="btn-primary w-full py-2">
-              {busy ? 'Encrypting…' : 'Save transaction'}
+              {busy ? 'Encrypting…' : editingTx ? 'Update transaction' : 'Save transaction'}
             </button>
           </form>
         </ModalDialog>

@@ -2,11 +2,15 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Check, Copy, Download, KeyRound, LogOut, ShieldAlert } from 'lucide-react';
 import {
   DEFAULT_USER_PREFERENCES,
+  getTodayIsoDate,
+  parseIsoDate,
   type GridMode,
   type ProfilePayload,
   type UnitSystem,
 } from '@life-tracker/contracts';
 import { estimatePassphraseStrength, generateRecoveryKey } from '@life-tracker/crypto';
+import { CurrencySelect } from '../components/CurrencySelect';
+import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useVault } from '../context/VaultContext';
 
@@ -50,9 +54,17 @@ export function VaultSetupPage() {
       setError('Enter a display name (stored encrypted).');
       return;
     }
-    if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
-      setError('Birth date must use YYYY-MM-DD format.');
-      return;
+    if (birthDate) {
+      try {
+        parseIsoDate(birthDate);
+      } catch {
+        setError('Pick a valid birth date.');
+        return;
+      }
+      if (birthDate > getTodayIsoDate()) {
+        setError('Birth date cannot be in the future.');
+        return;
+      }
     }
 
     setStep(2);
@@ -166,13 +178,12 @@ export function VaultSetupPage() {
                 <label htmlFor="vaultPw" className="block text-xs font-medium text-zinc-300">
                   Vault Passphrase
                 </label>
-                <input
+                <PasswordInput
                   id="vaultPw"
-                  type="password"
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
                   placeholder="At least 12 characters (4-5 words recommended)"
-                  className="input-base py-2.5"
+                  inputClassName="input-base py-2.5"
                   required
                 />
                 {passphrase.length > 0 && (
@@ -201,13 +212,12 @@ export function VaultSetupPage() {
                 <label htmlFor="vaultPwConfirm" className="block text-xs font-medium text-zinc-300">
                   Confirm Vault Passphrase
                 </label>
-                <input
+                <PasswordInput
                   id="vaultPwConfirm"
-                  type="password"
                   value={confirmPassphrase}
                   onChange={(e) => setConfirmPassphrase(e.target.value)}
                   placeholder="Repeat Vault Passphrase"
-                  className="input-base py-2.5"
+                  inputClassName="input-base py-2.5"
                   required
                 />
               </div>
@@ -238,6 +248,7 @@ export function VaultSetupPage() {
                   <input
                     id="birthDate"
                     type="date"
+                    max={getTodayIsoDate()}
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
                     className="input-base"
@@ -261,13 +272,10 @@ export function VaultSetupPage() {
                   <label htmlFor="baseCurrency" className="block text-xs text-zinc-300">
                     Base currency
                   </label>
-                  <input
+                  <CurrencySelect
                     id="baseCurrency"
-                    type="text"
-                    maxLength={3}
                     value={baseCurrency}
-                    onChange={(e) => setBaseCurrency(e.target.value.toUpperCase())}
-                    className="input-base"
+                    onChange={setBaseCurrency}
                   />
                 </div>
                 <div className="space-y-1">

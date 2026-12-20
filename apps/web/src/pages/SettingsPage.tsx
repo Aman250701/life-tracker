@@ -1,7 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Check, Copy, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
-import type { GridMode, UnitSystem } from '@life-tracker/contracts';
+import {
+  getTodayIsoDate,
+  parseIsoDate,
+  type GridMode,
+  type UnitSystem,
+} from '@life-tracker/contracts';
 import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
+import { CurrencySelect } from '../components/CurrencySelect';
+import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useVault } from '../context/VaultContext';
 
@@ -39,12 +46,27 @@ export function SettingsPage() {
     if (!profile) return;
     setProfileMsg(null);
     setProfileErr(null);
+
+    const trimmedBirth = birthDate.trim();
+    if (trimmedBirth.length > 0) {
+      try {
+        parseIsoDate(trimmedBirth);
+      } catch {
+        setProfileErr('Pick a valid birth date.');
+        return;
+      }
+      if (trimmedBirth > getTodayIsoDate()) {
+        setProfileErr('Birth date cannot be in the future.');
+        return;
+      }
+    }
+
     setProfileBusy(true);
     try {
       await updateProfile({
         ...profile,
         displayName: displayName.trim(),
-        birthDate: birthDate.trim().length > 0 ? birthDate.trim() : null,
+        birthDate: trimmedBirth.length > 0 ? trimmedBirth : null,
         horizonYears: Number(horizonYears),
         baseCurrency: baseCurrency.trim().toUpperCase(),
         units,
@@ -154,6 +176,7 @@ export function SettingsPage() {
             <Field label="Birth date">
               <input
                 type="date"
+                max={getTodayIsoDate()}
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
                 className="input-base"
@@ -170,11 +193,9 @@ export function SettingsPage() {
               />
             </Field>
             <Field label="Base currency">
-              <input
-                maxLength={3}
+              <CurrencySelect
                 value={baseCurrency}
-                onChange={(e) => setBaseCurrency(e.target.value.toUpperCase())}
-                className="input-base font-mono"
+                onChange={setBaseCurrency}
               />
             </Field>
             <Field label="Units">
@@ -238,22 +259,18 @@ export function SettingsPage() {
 
           <form onSubmit={(e) => void handleRotatePassphrase(e)} className="space-y-3.5">
             <Field label="Current Vault Passphrase">
-              <input
-                type="password"
+              <PasswordInput
                 value={currentPw}
                 onChange={(e) => setCurrentPw(e.target.value)}
                 placeholder="Required for passphrase or recovery rotation"
-                className="input-base"
                 required
               />
             </Field>
             <Field label="New Vault Passphrase (optional for recovery rotation)">
-              <input
-                type="password"
+              <PasswordInput
                 value={newPw}
                 onChange={(e) => setNewPw(e.target.value)}
                 placeholder="At least 12 characters"
-                className="input-base"
               />
             </Field>
             <div className="flex flex-wrap gap-2 pt-1">

@@ -631,6 +631,9 @@ export async function apiDeleteFinanceAccount(id: string, expectedVersion: numbe
 export async function apiCreateFinanceCategory(payload: { id: string; isArchived: boolean; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceCategoryRecord> {
   return financeCategoryRecordSchema.parse(await requestJson('/finance/categories', { method: 'POST', body: JSON.stringify(payload) }));
 }
+export async function apiDeleteFinanceCategory(id: string, expectedVersion: number): Promise<FinanceCategoryRecord> {
+  return financeCategoryRecordSchema.parse(await requestJson(`/finance/categories/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
 export async function apiCreateFinanceTransaction(payload: { id: string; periodKey: string; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceTransactionRecord> {
   return financeTransactionRecordSchema.parse(await requestJson('/finance/transactions', { method: 'POST', body: JSON.stringify(payload) }));
 }
@@ -648,4 +651,7 @@ export async function apiDeleteFinanceBudget(id: string, expectedVersion: number
 }
 export async function apiUpsertFinanceNetWorth(periodKey: string, payload: { id: string; keyVersion: number; expectedVersion?: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<FinanceNetWorthRecord> {
   return financeNetWorthRecordSchema.parse(await requestJson(`/finance/net-worth/${encodeURIComponent(periodKey)}`, { method: 'PUT', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteFinanceNetWorth(id: string, expectedVersion: number): Promise<FinanceNetWorthRecord> {
+  return financeNetWorthRecordSchema.parse(await requestJson(`/finance/net-worth/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
 }

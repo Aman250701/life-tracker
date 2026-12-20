@@ -61,6 +61,7 @@ export function HabitsPage() {
   const [lifeArea, setLifeArea] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
 
   const logsByKey = useMemo(() => {
     const map = new Map<string, DecryptedHabitLog>();
@@ -141,6 +142,7 @@ export function HabitsPage() {
   async function toggleDay(habitId: string, dayKey: string) {
     const k = `${habitId}:${dayKey}`;
     if (togglingKey === k) return;
+    setToggleError(null);
     setTogglingKey(k);
     try {
       const existing = logsByKey.get(k) ?? null;
@@ -151,6 +153,8 @@ export function HabitsPage() {
         existing,
         payload: { status: nextStatus, value: nextStatus === 'done' ? 1 : 0 },
       });
+    } catch (err) {
+      setToggleError(err instanceof Error ? err.message : 'Failed to update habit log.');
     } finally {
       setTogglingKey(null);
     }
@@ -176,7 +180,9 @@ export function HabitsPage() {
             aria-label="Select month"
             type="month"
             value={monthKey}
-            onChange={(e) => setMonthKey(e.target.value)}
+            onChange={(e) => {
+              if (/^\d{4}-\d{2}$/.test(e.target.value)) setMonthKey(e.target.value);
+            }}
             className="input-base max-w-[155px] text-xs"
           />
           <button type="button" onClick={openNew} className="btn-primary">
@@ -185,6 +191,12 @@ export function HabitsPage() {
           </button>
         </div>
       </header>
+
+      {toggleError && (
+        <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
+          {toggleError}
+        </p>
+      )}
 
       {activeHabits.length === 0 ? (
         <div className="card-surface border-dashed p-10 text-center">

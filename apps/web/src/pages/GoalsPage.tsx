@@ -1,8 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { CheckCircle2, Edit3, Plus, Target } from 'lucide-react';
 import {
+  getIsoWeekDateRange,
   getIsoWeekKey,
   getTodayIsoDate,
+  parseIsoDate,
   type GoalGranularity,
   type GoalStatus,
 } from '@life-tracker/contracts';
@@ -57,6 +59,7 @@ export function GoalsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [periodKey, setPeriodKey] = useState(defaultPeriodFor('YEARLY', today));
+  const [weeklyAnchorDate, setWeeklyAnchorDate] = useState(today);
   const [parentGoalId, setParentGoalId] = useState<string>('');
   const [status, setStatus] = useState<GoalStatus>('ACTIVE');
   const [progressPct, setProgressPct] = useState(0);
@@ -103,6 +106,7 @@ export function GoalsPage() {
     setTitle('');
     setDescription('');
     setPeriodKey(defaultPeriodFor(tab, today));
+    setWeeklyAnchorDate(today);
     setParentGoalId('');
     setStatus('ACTIVE');
     setProgressPct(0);
@@ -117,6 +121,13 @@ export function GoalsPage() {
     setTitle(goal.payload.title);
     setDescription(goal.payload.description ?? '');
     setPeriodKey(goal.periodKey);
+    if (goal.granularity === 'WEEKLY') {
+      try {
+        setWeeklyAnchorDate(getIsoWeekDateRange(goal.periodKey).startDate);
+      } catch {
+        setWeeklyAnchorDate(today);
+      }
+    }
     setParentGoalId(goal.parentGoalId ?? '');
     setStatus(goal.payload.status);
     setProgressPct(goal.payload.progressPct);
@@ -363,10 +374,93 @@ export function GoalsPage() {
               <input value={title} onChange={(e) => setTitle(e.target.value)} className="input-base" required />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1 text-xs font-medium text-zinc-300">
-                <span>Period key</span>
-                <input value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="input-base font-mono" required />
-              </label>
+              {(() => {
+                const activeGranularity = editing?.granularity ?? tab;
+                if (activeGranularity === 'DAILY') {
+                  return (
+                    <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                      <span>Day</span>
+                      <input
+                        type="date"
+                        value={/^\d{4}-\d{2}-\d{2}$/.test(periodKey) ? periodKey : ''}
+                        onChange={(e) => {
+                          if (e.target.value) setPeriodKey(e.target.value);
+                        }}
+                        className="input-base font-mono"
+                        required
+                      />
+                    </label>
+                  );
+                }
+                if (activeGranularity === 'MONTHLY') {
+                  return (
+                    <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                      <span>Month</span>
+                      <input
+                        type="month"
+                        value={/^\d{4}-\d{2}$/.test(periodKey) ? periodKey : ''}
+                        onChange={(e) => {
+                          if (e.target.value) setPeriodKey(e.target.value);
+                        }}
+                        className="input-base font-mono"
+                        required
+                      />
+                    </label>
+                  );
+                }
+                if (activeGranularity === 'WEEKLY') {
+                  let rangeLabel = '';
+                  try {
+                    const r = getIsoWeekDateRange(periodKey);
+                    rangeLabel = `${r.startDate} → ${r.endDate}`;
+                  } catch {
+                    rangeLabel = '';
+                  }
+                  return (
+                    <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                      <span>Pick any day in week ({periodKey})</span>
+                      <input
+                        type="date"
+                        value={weeklyAnchorDate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setWeeklyAnchorDate(val);
+                          if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                            try {
+                              parseIsoDate(val);
+                              setPeriodKey(getIsoWeekKey(val));
+                            } catch {
+                              // Wait for valid date
+                            }
+                          }
+                        }}
+                        className="input-base font-mono"
+                        required
+                      />
+                      {rangeLabel && (
+                        <span className="block font-mono text-[10px] text-zinc-500">
+                          {rangeLabel}
+                        </span>
+                      )}
+                    </label>
+                  );
+                }
+                return (
+                  <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                    <span>Year</span>
+                    <input
+                      type="number"
+                      min={1900}
+                      max={2200}
+                      step={1}
+                      value={periodKey}
+                      onChange={(e) => setPeriodKey(e.target.value.slice(0, 4))}
+                      className="input-base font-mono"
+                      required
+                    />
+                  </label>
+                );
+              })()}
               <label className="block space-y-1 text-xs font-medium text-zinc-300">
                 <span>Status</span>
                 <select value={status} onChange={(e) => setStatus(e.target.value as GoalStatus)} className="input-base">

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -38,6 +38,8 @@ export function TodayPage() {
   } = useData();
 
   const today = getTodayIsoDate();
+  const [togglingHabitId, setTogglingHabitId] = useState<string | null>(null);
+  const [habitError, setHabitError] = useState<string | null>(null);
   const currentMonth = today.slice(0, 7);
   const currentIsoWeek = getIsoWeekKey(today);
   const weekRange = getIsoWeekDateRange(currentIsoWeek);
@@ -264,15 +266,26 @@ export function TodayPage() {
                   <li key={habit.id}>
                     <button
                       type="button"
-                      onClick={() =>
+                      disabled={togglingHabitId === habit.id}
+                      onClick={() => {
+                        setHabitError(null);
+                        setTogglingHabitId(habit.id);
                         void setHabitLog({
                           habitId: habit.id,
                           periodKey: today,
                           existing: log ?? null,
                           payload: { status: done ? 'missed' : 'done', value: done ? 0 : 1 },
                         })
-                      }
-                      className="flex w-full items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-left text-sm transition hover:border-white/[0.14] hover:bg-white/[0.04]"
+                          .catch((err) => {
+                            setHabitError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Could not update habit. Check connection and retry.',
+                            );
+                          })
+                          .finally(() => setTogglingHabitId(null));
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-left text-sm transition hover:border-white/[0.14] hover:bg-white/[0.04] disabled:opacity-60"
                     >
                       <span className="flex items-center gap-2.5">
                         <span
@@ -296,6 +309,11 @@ export function TodayPage() {
               })}
             </ul>
           )}
+          {habitError && (
+            <p role="alert" className="mt-2 text-xs text-rose-300">
+              {habitError}
+            </p>
+          )}
         </section>
 
         <section className="card-surface flex flex-col p-5">
@@ -318,14 +336,16 @@ export function TodayPage() {
           ) : (
             <ul className="space-y-2">
               {dailyGoals.map((goal) => (
-                <li
-                  key={goal.id}
-                  className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-sm"
-                >
-                  <span className="truncate text-zinc-100">{goal.payload.title}</span>
-                  <span className="font-mono text-xs tabular-nums text-emerald-300">
-                    {goal.payload.progressPct}%
-                  </span>
+                <li key={goal.id}>
+                  <Link
+                    to="/goals"
+                    className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-sm transition hover:border-white/[0.14] hover:bg-white/[0.04]"
+                  >
+                    <span className="truncate text-zinc-100">{goal.payload.title}</span>
+                    <span className="font-mono text-xs tabular-nums text-emerald-300">
+                      {goal.payload.progressPct}%
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -371,6 +391,11 @@ export function TodayPage() {
               })}
             </ul>
           )}
+          {habitError && (
+            <p role="alert" className="mt-2 text-xs text-rose-300">
+              {habitError}
+            </p>
+          )}
         </section>
 
         <section className="card-surface p-5">
@@ -407,6 +432,11 @@ export function TodayPage() {
                 );
               })}
             </ul>
+          )}
+          {habitError && (
+            <p role="alert" className="mt-2 text-xs text-rose-300">
+              {habitError}
+            </p>
           )}
         </section>
       </div>

@@ -1,9 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { Flag } from 'lucide-react';
-import { getIsoWeekKey, type DatePrecision } from '@life-tracker/contracts';
+import {
+  getIsoWeekKey,
+  getTodayIsoDate,
+  type DatePrecision,
+} from '@life-tracker/contracts';
 import type { DecryptedLifeMilestone } from '../context/DataContext';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 import { ModalDialog } from './ModalDialog';
+import {
+  adaptDateForPrecision,
+  isValidPartialDate,
+  PartialDateInput,
+} from './PartialDateInput';
 import { COLOR_PALETTE } from './color-palette';
 
 interface MilestoneModalProps {
@@ -49,18 +58,40 @@ export function MilestoneModal({
   onSave,
   onDelete,
 }: MilestoneModalProps) {
+  const initialPrecision: DatePrecision = initial?.datePrecision ?? 'EXACT';
+  const today = getTodayIsoDate();
   const [title, setTitle] = useState(initial?.payload.title ?? '');
   const [description, setDescription] = useState(initial?.payload.description ?? '');
-  const [exactDate, setExactDate] = useState(initial?.payload.exactDate ?? defaultDate ?? '');
-  const [periodKey, setPeriodKey] = useState(initial?.periodKey ?? defaultPeriodKey ?? '');
-  const [datePrecision, setDatePrecision] = useState<DatePrecision>(
-    initial?.datePrecision ?? 'EXACT',
+  const [datePrecision, setDatePrecision] = useState<DatePrecision>(initialPrecision);
+  const [exactDate, setExactDate] = useState(
+    adaptDateForPrecision(
+      initial?.payload.exactDate ?? defaultDate ?? today,
+      initialPrecision,
+      today,
+    ),
   );
+  const [periodKey, setPeriodKey] = useState(initial?.periodKey ?? defaultPeriodKey ?? '');
   const [category, setCategory] = useState(initial?.payload.category ?? 'Personal');
   const [importance, setImportance] = useState(initial?.payload.importance ?? 3);
   const [color, setColor] = useState(initial?.payload.color ?? COLOR_PALETTE[3]!.hex);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handlePrecisionChange(next: DatePrecision) {
+    setDatePrecision(next);
+    setExactDate((prev) => adaptDateForPrecision(prev, next, defaultDate ?? today));
+  }
+
+  function handleDateChange(nextValue: string) {
+    setExactDate(nextValue);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(nextValue.trim()) && isValidPartialDate(nextValue)) {
+      try {
+        setPeriodKey(getIsoWeekKey(nextValue.trim()));
+      } catch {
+        // Ignore transient invalid calendar dates while typing
+      }
+    }
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -68,7 +99,12 @@ export function MilestoneModal({
 
     const cleanDate = exactDate.trim();
     let derivedPeriod = periodKey.trim();
-    let occurredYear = new Date().getFullYear();
+    let occurredYear = Number(today.slice(0, 4));
+
+    if (cleanDate.length > 0 && !isValidPartialDate(cleanDate)) {
+      setError('Pick a valid date (check month/day values).');
+      return;
+    }
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
       derivedPeriod = getIsoWeekKey(cleanDate);
@@ -82,7 +118,7 @@ export function MilestoneModal({
     } else if (/^\d{4}/.test(derivedPeriod)) {
       occurredYear = Number(derivedPeriod.slice(0, 4));
     } else {
-      setError('Enter a valid date (YYYY-MM-DD, YYYY-MM, or YYYY).');
+      setError('Select a date for this milestone.');
       return;
     }
 
@@ -136,19 +172,20 @@ export function MilestoneModal({
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <label htmlFor="ms-date" className="text-xs font-medium text-zinc-300">
-              Date (YYYY-MM-DD / MM / YYYY)
+              {datePrecision === 'MONTH'
+                ? 'Month'
+                : datePrecision === 'YEAR'
+                  ? 'Year'
+                  : datePrecision === 'DECADE'
+                    ? 'Decade'
+                    : 'Date'}
             </label>
-            <input
+            <PartialDateInput
               id="ms-date"
               value={exactDate}
-              onChange={(e) => {
-                setExactDate(e.target.value);
-                if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value.trim())) {
-                  setPeriodKey(getIsoWeekKey(e.target.value.trim()));
-                }
-              }}
-              placeholder="2024-06-15"
-              className="input-base font-mono"
+              precision={datePrecision}
+              onChange={handleDateChange}
+              required={datePrecision !== 'UNKNOWN'}
             />
           </div>
           <div className="space-y-1">
@@ -158,7 +195,7 @@ export function MilestoneModal({
             <select
               id="ms-precision"
               value={datePrecision}
-              onChange={(e) => setDatePrecision(e.target.value as DatePrecision)}
+              onChange={(e) => handlePrecisionChange(e.target.value as DatePrecision)}
               className="input-base"
             >
               <option value="EXACT">Exact day</option>
@@ -239,7 +276,7 @@ export function MilestoneModal({
         </div>
 
         {error && (
-          <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
             {error}
           </p>
         )}

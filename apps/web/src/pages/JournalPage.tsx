@@ -120,6 +120,7 @@ export function JournalPage() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pendingNavKey, setPendingNavKey] = useState<string | null>(null);
 
   // Sync editor fields when switching week or loading updated entry
   useEffect(() => {
@@ -349,6 +350,26 @@ export function JournalPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [saving]);
 
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
+  function requestNavigateWeek(targetKey: string) {
+    if (targetKey === activeKey) return;
+    if (isDirty) {
+      setPendingNavKey(targetKey);
+      return;
+    }
+    setPendingNavKey(null);
+    navigate(`/journal/${targetKey}`);
+  }
+
   async function handleSave(event: FormEvent) {
     event.preventDefault();
     await performSave();
@@ -420,7 +441,7 @@ export function JournalPage() {
                 {backfillInfo.nextEmpty && (
                   <button
                     type="button"
-                    onClick={() => navigate(`/journal/${backfillInfo.nextEmpty}`)}
+                    onClick={() => requestNavigateWeek(backfillInfo.nextEmpty!)}
                     className="inline-flex shrink-0 items-center gap-1 text-emerald-300 hover:underline"
                   >
                     <Sparkles className="h-3 w-3" /> Next empty
@@ -462,7 +483,7 @@ export function JournalPage() {
               <button
                 key={entry.id}
                 type="button"
-                onClick={() => navigate(`/journal/${entry.periodKey}`)}
+                onClick={() => requestNavigateWeek(entry.periodKey)}
                 className={`w-full rounded-lg border px-3 py-2 text-left transition ${
                   entry.periodKey === activeKey
                     ? 'border-emerald-400/35 bg-emerald-500/12'
@@ -502,7 +523,7 @@ export function JournalPage() {
             <button
               type="button"
               aria-label="Previous week"
-              onClick={() => navigate(`/journal/${shiftIsoWeek(activeKey, -1)}`)}
+              onClick={() => requestNavigateWeek(shiftIsoWeek(activeKey, -1))}
               className="btn-secondary p-1.5"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -525,7 +546,7 @@ export function JournalPage() {
             <button
               type="button"
               aria-label="Next week"
-              onClick={() => navigate(`/journal/${shiftIsoWeek(activeKey, 1)}`)}
+              onClick={() => requestNavigateWeek(shiftIsoWeek(activeKey, 1))}
               className="btn-secondary p-1.5"
             >
               <ChevronRight className="h-4 w-4" />
@@ -533,7 +554,7 @@ export function JournalPage() {
             {activeKey !== currentIsoWeek && (
               <button
                 type="button"
-                onClick={() => navigate(`/journal/${currentIsoWeek}`)}
+                onClick={() => requestNavigateWeek(currentIsoWeek)}
                 className="btn-secondary ml-1 px-2.5 py-1 text-xs"
               >
                 This week
@@ -558,6 +579,38 @@ export function JournalPage() {
             ))}
           </div>
         </div>
+
+        {pendingNavKey && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100"
+          >
+            <span>
+              You have unsaved changes in <strong className="font-mono">{activeKey}</strong>. Switch to{' '}
+              <strong className="font-mono">{pendingNavKey}</strong> and discard them?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingNavKey(null)}
+                className="btn-secondary px-2.5 py-1 text-xs"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const dest = pendingNavKey;
+                  setPendingNavKey(null);
+                  navigate(`/journal/${dest}`);
+                }}
+                className="btn-danger px-2.5 py-1 text-xs"
+              >
+                Discard &amp; switch
+              </button>
+            </div>
+          </div>
+        )}
 
         <input
           value={title}

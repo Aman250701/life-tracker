@@ -127,6 +127,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lockDeadlineRef.current = Date.now() + timeoutMs;
     };
     resetDeadline();
+    setAutoLockSecondsLeft(Math.ceil(timeoutMs / 1000));
 
     const events = ['pointerdown', 'keydown', 'touchstart'] as const;
     for (const evt of events) {

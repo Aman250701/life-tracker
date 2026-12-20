@@ -16,6 +16,11 @@ import {
 } from '@life-tracker/contracts';
 import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
 import { ModalDialog } from '../components/ModalDialog';
+import {
+  adaptDateForPrecision,
+  isValidPartialDate,
+  PartialDateInput,
+} from '../components/PartialDateInput';
 import { useData, type DecryptedHealthRecord } from '../context/DataContext';
 import { useVault } from '../context/VaultContext';
 
@@ -154,8 +159,8 @@ export function HealthPage() {
     event.preventDefault();
     setError(null);
     const cleanDate = exactDate.trim();
-    if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(cleanDate)) {
-      setError('Date must be YYYY-MM-DD, YYYY-MM, or YYYY.');
+    if (!isValidPartialDate(cleanDate)) {
+      setError('Pick a valid date (check month/day values).');
       return;
     }
     // Coarse month bucket sent plaintext to DB (exact day stays encrypted!)
@@ -405,6 +410,12 @@ export function HealthPage() {
                   setLabel(p.label);
                   setMetricCode(p.code);
                   setUnit(profile?.units === 'imperial' ? p.unitImperial : p.unitMetric);
+                  if (p.code !== 'blood_pressure') {
+                    setSystolic('');
+                    setDiastolic('');
+                  } else {
+                    setValue('');
+                  }
                 }}
                 className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                   metricCode === p.code
@@ -431,40 +442,65 @@ export function HealthPage() {
                 <input value={label} onChange={(e) => setLabel(e.target.value)} className="input-base" required />
               </label>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <label className="block space-y-1 text-xs font-medium text-zinc-300">
-                <span>Metric code</span>
-                <input value={metricCode} onChange={(e) => setMetricCode(e.target.value)} className="input-base font-mono text-xs" />
-              </label>
-              <label className="block space-y-1 text-xs font-medium text-zinc-300">
-                <span>Value</span>
-                <input type="number" step="any" value={value} onChange={(e) => setValue(e.target.value)} className="input-base" />
-              </label>
-              <label className="block space-y-1 text-xs font-medium text-zinc-300">
-                <span>Unit</span>
-                <input value={unit} onChange={(e) => setUnit(e.target.value)} className="input-base" />
-              </label>
-            </div>
-            {metricCode === 'blood_pressure' && (
+            {metricCode === 'blood_pressure' ? (
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                  <span>Metric code</span>
+                  <input value={metricCode} onChange={(e) => setMetricCode(e.target.value)} className="input-base font-mono text-xs" />
+                </label>
+                <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                  <span>Unit</span>
+                  <input value={unit} onChange={(e) => setUnit(e.target.value)} className="input-base" />
+                </label>
+                <label className="block space-y-1 text-xs font-medium text-zinc-300">
                   <span>Systolic</span>
-                  <input type="number" value={systolic} onChange={(e) => setSystolic(e.target.value)} className="input-base" />
+                  <input type="number" value={systolic} onChange={(e) => setSystolic(e.target.value)} placeholder="120" className="input-base" />
                 </label>
                 <label className="block space-y-1 text-xs font-medium text-zinc-300">
                   <span>Diastolic</span>
-                  <input type="number" value={diastolic} onChange={(e) => setDiastolic(e.target.value)} className="input-base" />
+                  <input type="number" value={diastolic} onChange={(e) => setDiastolic(e.target.value)} placeholder="80" className="input-base" />
+                </label>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-3">
+                <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                  <span>Metric code</span>
+                  <input value={metricCode} onChange={(e) => setMetricCode(e.target.value)} className="input-base font-mono text-xs" />
+                </label>
+                <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                  <span>Value</span>
+                  <input type="number" step="any" value={value} onChange={(e) => setValue(e.target.value)} className="input-base" />
+                </label>
+                <label className="block space-y-1 text-xs font-medium text-zinc-300">
+                  <span>Unit</span>
+                  <input value={unit} onChange={(e) => setUnit(e.target.value)} className="input-base" />
                 </label>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <label className="block space-y-1 text-xs font-medium text-zinc-300">
-                <span>Date (YYYY-MM-DD / MM / YYYY)</span>
-                <input value={exactDate} onChange={(e) => setExactDate(e.target.value)} className="input-base font-mono" required />
-              </label>
+              <div className="space-y-1">
+                <label htmlFor="health-date" className="block text-xs font-medium text-zinc-300">
+                  {datePrecision === 'MONTH' ? 'Month' : datePrecision === 'YEAR' ? 'Year' : 'Date'}
+                </label>
+                <PartialDateInput
+                  id="health-date"
+                  value={exactDate}
+                  precision={datePrecision}
+                  onChange={setExactDate}
+                  required
+                />
+              </div>
               <label className="block space-y-1 text-xs font-medium text-zinc-300">
                 <span>Precision</span>
-                <select value={datePrecision} onChange={(e) => setDatePrecision(e.target.value as DatePrecision)} className="input-base">
+                <select
+                  value={datePrecision}
+                  onChange={(e) => {
+                    const next = e.target.value as DatePrecision;
+                    setDatePrecision(next);
+                    setExactDate((prev) => adaptDateForPrecision(prev, next, today));
+                  }}
+                  className="input-base"
+                >
                   <option value="EXACT">Exact day</option>
                   <option value="MONTH">Month</option>
                   <option value="YEAR">Year</option>
