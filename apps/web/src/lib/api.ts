@@ -17,6 +17,8 @@ import {
   meResponseSchema,
   refreshResponseSchema,
   syncResponseSchema,
+  tripRecordSchema,
+  tripStopRecordSchema,
   vaultEnvelopeResponseSchema,
   type Argon2idParams,
   type AuthSessionResponse,
@@ -39,6 +41,8 @@ import {
   type LifeMilestoneRecord,
   type MeResponse,
   type SyncResponse,
+  type TripRecord,
+  type TripStopRecord,
   type VaultEnvelopeResponse,
 } from '@life-tracker/contracts';
 
@@ -654,4 +658,34 @@ export async function apiUpsertFinanceNetWorth(periodKey: string, payload: { id:
 }
 export async function apiDeleteFinanceNetWorth(id: string, expectedVersion: number): Promise<FinanceNetWorthRecord> {
   return financeNetWorthRecordSchema.parse(await requestJson(`/finance/net-worth/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M7: Travel History & Interactive Maps
+// ---------------------------------------------------------------------------
+
+export async function apiCreateTrip(payload: { id: string; periodKey: string; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<TripRecord> {
+  return tripRecordSchema.parse(await requestJson('/trips', { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiUpdateTrip(id: string, payload: { periodKey: string; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; expectedVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<TripRecord> {
+  return tripRecordSchema.parse(await requestJson(`/trips/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteTrip(id: string, expectedVersion: number): Promise<TripRecord> {
+  return tripRecordSchema.parse(await requestJson(`/trips/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+export async function apiCreateTripStop(tripId: string, payload: { id: string; stopOrder: number; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<TripStopRecord> {
+  return tripStopRecordSchema.parse(await requestJson(`/trips/${encodeURIComponent(tripId)}/stops`, { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiUpdateTripStop(id: string, payload: { stopOrder: number; occurredYear: number; datePrecision: DatePrecision; keyVersion: number; expectedVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<TripStopRecord> {
+  return tripStopRecordSchema.parse(await requestJson(`/trip-stops/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteTripStop(id: string, expectedVersion: number): Promise<TripStopRecord> {
+  return tripStopRecordSchema.parse(await requestJson(`/trip-stops/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+export async function apiReorderTripStops(tripId: string, orderedStopIds: string[]): Promise<TripStopRecord[]> {
+  const rows = (await requestJson(`/trips/${encodeURIComponent(tripId)}/stops/reorder`, {
+    method: 'PUT',
+    body: JSON.stringify({ orderedStopIds }),
+  })) as unknown[];
+  return rows.map((r) => tripStopRecordSchema.parse(r));
 }

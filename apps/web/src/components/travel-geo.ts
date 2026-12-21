@@ -1,0 +1,152 @@
+/**
+ * Offline ISO-3166 numeric <-> alpha-2 map + curated major Indian & global cities
+ * so travel stops, pin picking, and visited-country highlights work with ZERO
+ * external geocoding requests (preserving zero-knowledge IP/location privacy).
+ */
+export const ALPHA2_TO_ISO_NUMERIC: Record<string, string> = {
+  AF: '004', AL: '008', DZ: '012', AR: '032', AM: '051', AU: '036', AT: '040',
+  AZ: '031', BD: '050', BE: '056', BT: '064', BO: '068', BR: '076', BG: '100',
+  KH: '116', CA: '124', CL: '152', CN: '156', CO: '170', CR: '188', HR: '191',
+  CU: '192', CY: '196', CZ: '203', DK: '208', EC: '218', EG: '818', EE: '233',
+  ET: '231', FI: '246', FR: '250', GE: '268', DE: '276', GR: '300', HK: '344',
+  HU: '348', IS: '352', IN: '356', ID: '360', IR: '364', IQ: '368', IE: '372',
+  IL: '376', IT: '380', JP: '392', JO: '400', KZ: '398', KE: '404', KR: '410',
+  KW: '414', LA: '418', LV: '428', LT: '440', LU: '442', MY: '458', MV: '462',
+  MX: '484', MN: '496', MA: '504', MM: '104', NP: '524', NL: '528', NZ: '554',
+  NG: '566', NO: '578', OM: '512', PK: '586', PE: '604', PH: '608', PL: '616',
+  PT: '620', QA: '634', RO: '642', RU: '643', SA: '682', SG: '702', SK: '703',
+  SI: '705', ZA: '710', ES: '724', LK: '144', SE: '752', CH: '756', TW: '158',
+  TH: '764', TR: '792', UA: '804', AE: '784', GB: '826', US: '840', UZ: '860',
+  VN: '704',
+};
+
+export interface OfflinePlacePreset {
+  city: string;
+  region?: string;
+  countryCode: string;
+  countryName: string;
+  lat: number;
+  lng: number;
+}
+
+export const OFFLINE_CITIES: readonly OfflinePlacePreset[] = [
+  // India (broad coverage)
+  { city: 'New Delhi', region: 'Delhi', countryCode: 'IN', countryName: 'India', lat: 28.6139, lng: 77.209 },
+  { city: 'Mumbai', region: 'Maharashtra', countryCode: 'IN', countryName: 'India', lat: 19.076, lng: 72.8777 },
+  { city: 'Bengaluru', region: 'Karnataka', countryCode: 'IN', countryName: 'India', lat: 12.9716, lng: 77.5946 },
+  { city: 'Hyderabad', region: 'Telangana', countryCode: 'IN', countryName: 'India', lat: 17.385, lng: 78.4867 },
+  { city: 'Chennai', region: 'Tamil Nadu', countryCode: 'IN', countryName: 'India', lat: 13.0827, lng: 80.2707 },
+  { city: 'Kolkata', region: 'West Bengal', countryCode: 'IN', countryName: 'India', lat: 22.5726, lng: 88.3639 },
+  { city: 'Pune', region: 'Maharashtra', countryCode: 'IN', countryName: 'India', lat: 18.5204, lng: 73.8567 },
+  { city: 'Jaipur', region: 'Rajasthan', countryCode: 'IN', countryName: 'India', lat: 26.9124, lng: 75.7873 },
+  { city: 'Udaipur', region: 'Rajasthan', countryCode: 'IN', countryName: 'India', lat: 24.5854, lng: 73.7125 },
+  { city: 'Jodhpur', region: 'Rajasthan', countryCode: 'IN', countryName: 'India', lat: 26.2389, lng: 73.0243 },
+  { city: 'Ahmedabad', region: 'Gujarat', countryCode: 'IN', countryName: 'India', lat: 23.0225, lng: 72.5714 },
+  { city: 'Goa (Panaji)', region: 'Goa', countryCode: 'IN', countryName: 'India', lat: 15.4909, lng: 73.8278 },
+  { city: 'Kochi', region: 'Kerala', countryCode: 'IN', countryName: 'India', lat: 9.9312, lng: 76.2673 },
+  { city: 'Munnar', region: 'Kerala', countryCode: 'IN', countryName: 'India', lat: 10.0889, lng: 77.0595 },
+  { city: 'Varanasi', region: 'Uttar Pradesh', countryCode: 'IN', countryName: 'India', lat: 25.3176, lng: 82.9739 },
+  { city: 'Agra', region: 'Uttar Pradesh', countryCode: 'IN', countryName: 'India', lat: 27.1767, lng: 78.0081 },
+  { city: 'Lucknow', region: 'Uttar Pradesh', countryCode: 'IN', countryName: 'India', lat: 26.8467, lng: 80.9462 },
+  { city: 'Rishikesh', region: 'Uttarakhand', countryCode: 'IN', countryName: 'India', lat: 30.0869, lng: 78.2676 },
+  { city: 'Nainital', region: 'Uttarakhand', countryCode: 'IN', countryName: 'India', lat: 29.3919, lng: 79.4542 },
+  { city: 'Manali', region: 'Himachal Pradesh', countryCode: 'IN', countryName: 'India', lat: 32.2432, lng: 77.1892 },
+  { city: 'Shimla', region: 'Himachal Pradesh', countryCode: 'IN', countryName: 'India', lat: 31.1048, lng: 77.1734 },
+  { city: 'Leh', region: 'Ladakh', countryCode: 'IN', countryName: 'India', lat: 34.1526, lng: 77.5771 },
+  { city: 'Srinagar', region: 'Jammu & Kashmir', countryCode: 'IN', countryName: 'India', lat: 34.0837, lng: 74.7973 },
+  { city: 'Amritsar', region: 'Punjab', countryCode: 'IN', countryName: 'India', lat: 31.634, lng: 74.8723 },
+  { city: 'Chandigarh', region: 'Chandigarh', countryCode: 'IN', countryName: 'India', lat: 30.7333, lng: 76.7794 },
+  { city: 'Darjeeling', region: 'West Bengal', countryCode: 'IN', countryName: 'India', lat: 27.041, lng: 88.2663 },
+  { city: 'Gangtok', region: 'Sikkim', countryCode: 'IN', countryName: 'India', lat: 27.3389, lng: 88.6065 },
+  { city: 'Shillong', region: 'Meghalaya', countryCode: 'IN', countryName: 'India', lat: 25.5788, lng: 91.8933 },
+  { city: 'Guwahati', region: 'Assam', countryCode: 'IN', countryName: 'India', lat: 26.1445, lng: 91.7362 },
+  { city: 'Indore', region: 'Madhya Pradesh', countryCode: 'IN', countryName: 'India', lat: 22.7196, lng: 75.8577 },
+  { city: 'Bhopal', region: 'Madhya Pradesh', countryCode: 'IN', countryName: 'India', lat: 23.2599, lng: 77.4126 },
+  { city: 'Mysuru', region: 'Karnataka', countryCode: 'IN', countryName: 'India', lat: 12.2958, lng: 76.6394 },
+  { city: 'Coorg (Madikeri)', region: 'Karnataka', countryCode: 'IN', countryName: 'India', lat: 12.4244, lng: 75.7382 },
+  { city: 'Ooty', region: 'Tamil Nadu', countryCode: 'IN', countryName: 'India', lat: 11.4102, lng: 76.695 },
+  { city: 'Patna', region: 'Bihar', countryCode: 'IN', countryName: 'India', lat: 25.5941, lng: 85.1376 },
+  { city: 'Ranchi', region: 'Jharkhand', countryCode: 'IN', countryName: 'India', lat: 23.3441, lng: 85.3096 },
+  { city: 'Bhubaneswar', region: 'Odisha', countryCode: 'IN', countryName: 'India', lat: 20.2961, lng: 85.8245 },
+  { city: 'Visakhapatnam', region: 'Andhra Pradesh', countryCode: 'IN', countryName: 'India', lat: 17.6868, lng: 83.2185 },
+  { city: 'Port Blair', region: 'Andaman & Nicobar', countryCode: 'IN', countryName: 'India', lat: 11.6234, lng: 92.7265 },
+
+  // Asia & Middle East
+  { city: 'Kathmandu', countryCode: 'NP', countryName: 'Nepal', lat: 27.7172, lng: 85.324 },
+  { city: 'Thimphu', countryCode: 'BT', countryName: 'Bhutan', lat: 27.4728, lng: 89.6393 },
+  { city: 'Colombo', countryCode: 'LK', countryName: 'Sri Lanka', lat: 6.9271, lng: 79.8612 },
+  { city: 'Male', countryCode: 'MV', countryName: 'Maldives', lat: 4.1755, lng: 73.5093 },
+  { city: 'Dubai', countryCode: 'AE', countryName: 'United Arab Emirates', lat: 25.2048, lng: 55.2708 },
+  { city: 'Abu Dhabi', countryCode: 'AE', countryName: 'United Arab Emirates', lat: 24.4539, lng: 54.3773 },
+  { city: 'Doha', countryCode: 'QA', countryName: 'Qatar', lat: 25.2854, lng: 51.531 },
+  { city: 'Muscat', countryCode: 'OM', countryName: 'Oman', lat: 23.588, lng: 58.3829 },
+  { city: 'Singapore', countryCode: 'SG', countryName: 'Singapore', lat: 1.3521, lng: 103.8198 },
+  { city: 'Kuala Lumpur', countryCode: 'MY', countryName: 'Malaysia', lat: 3.139, lng: 101.6869 },
+  { city: 'Bangkok', countryCode: 'TH', countryName: 'Thailand', lat: 13.7563, lng: 100.5018 },
+  { city: 'Phuket', countryCode: 'TH', countryName: 'Thailand', lat: 7.8804, lng: 98.3923 },
+  { city: 'Bali (Denpasar)', countryCode: 'ID', countryName: 'Indonesia', lat: -8.6705, lng: 115.2126 },
+  { city: 'Hanoi', countryCode: 'VN', countryName: 'Vietnam', lat: 21.0278, lng: 105.8342 },
+  { city: 'Ho Chi Minh City', countryCode: 'VN', countryName: 'Vietnam', lat: 10.8231, lng: 106.6297 },
+  { city: 'Tokyo', countryCode: 'JP', countryName: 'Japan', lat: 35.6762, lng: 139.6503 },
+  { city: 'Kyoto', countryCode: 'JP', countryName: 'Japan', lat: 35.0116, lng: 135.7681 },
+  { city: 'Osaka', countryCode: 'JP', countryName: 'Japan', lat: 34.6937, lng: 135.5023 },
+  { city: 'Seoul', countryCode: 'KR', countryName: 'South Korea', lat: 37.5665, lng: 126.978 },
+  { city: 'Hong Kong', countryCode: 'HK', countryName: 'Hong Kong', lat: 22.3193, lng: 114.1694 },
+  { city: 'Taipei', countryCode: 'TW', countryName: 'Taiwan', lat: 25.033, lng: 121.5654 },
+  { city: 'Beijing', countryCode: 'CN', countryName: 'China', lat: 39.9042, lng: 116.4074 },
+  { city: 'Shanghai', countryCode: 'CN', countryName: 'China', lat: 31.2304, lng: 121.4737 },
+  { city: 'Istanbul', countryCode: 'TR', countryName: 'Turkey', lat: 41.0082, lng: 28.9784 },
+
+  // Europe
+  { city: 'London', countryCode: 'GB', countryName: 'United Kingdom', lat: 51.5072, lng: -0.1276 },
+  { city: 'Edinburgh', countryCode: 'GB', countryName: 'United Kingdom', lat: 55.9533, lng: -3.1883 },
+  { city: 'Paris', countryCode: 'FR', countryName: 'France', lat: 48.8566, lng: 2.3522 },
+  { city: 'Nice', countryCode: 'FR', countryName: 'France', lat: 43.7102, lng: 7.262 },
+  { city: 'Amsterdam', countryCode: 'NL', countryName: 'Netherlands', lat: 52.3676, lng: 4.9041 },
+  { city: 'Berlin', countryCode: 'DE', countryName: 'Germany', lat: 52.52, lng: 13.405 },
+  { city: 'Munich', countryCode: 'DE', countryName: 'Germany', lat: 48.1351, lng: 11.582 },
+  { city: 'Zurich', countryCode: 'CH', countryName: 'Switzerland', lat: 47.3769, lng: 8.5417 },
+  { city: 'Interlaken', countryCode: 'CH', countryName: 'Switzerland', lat: 46.6863, lng: 7.8632 },
+  { city: 'Vienna', countryCode: 'AT', countryName: 'Austria', lat: 48.2082, lng: 16.3738 },
+  { city: 'Prague', countryCode: 'CZ', countryName: 'Czechia', lat: 50.0755, lng: 14.4378 },
+  { city: 'Budapest', countryCode: 'HU', countryName: 'Hungary', lat: 47.4979, lng: 19.0402 },
+  { city: 'Rome', countryCode: 'IT', countryName: 'Italy', lat: 41.9028, lng: 12.4964 },
+  { city: 'Florence', countryCode: 'IT', countryName: 'Italy', lat: 43.7696, lng: 11.2558 },
+  { city: 'Venice', countryCode: 'IT', countryName: 'Italy', lat: 45.4408, lng: 12.3155 },
+  { city: 'Milan', countryCode: 'IT', countryName: 'Italy', lat: 45.4642, lng: 9.19 },
+  { city: 'Barcelona', countryCode: 'ES', countryName: 'Spain', lat: 41.3874, lng: 2.1686 },
+  { city: 'Madrid', countryCode: 'ES', countryName: 'Spain', lat: 40.4168, lng: -3.7038 },
+  { city: 'Lisbon', countryCode: 'PT', countryName: 'Portugal', lat: 38.7223, lng: -9.1393 },
+  { city: 'Athens', countryCode: 'GR', countryName: 'Greece', lat: 37.9838, lng: 23.7275 },
+  { city: 'Santorini', countryCode: 'GR', countryName: 'Greece', lat: 36.3932, lng: 25.4615 },
+  { city: 'Reykjavik', countryCode: 'IS', countryName: 'Iceland', lat: 64.1466, lng: -21.9426 },
+  { city: 'Oslo', countryCode: 'NO', countryName: 'Norway', lat: 59.9139, lng: 10.7522 },
+  { city: 'Stockholm', countryCode: 'SE', countryName: 'Sweden', lat: 59.3293, lng: 18.0686 },
+  { city: 'Copenhagen', countryCode: 'DK', countryName: 'Denmark', lat: 55.6761, lng: 12.5683 },
+  { city: 'Dublin', countryCode: 'IE', countryName: 'Ireland', lat: 53.3498, lng: -6.2603 },
+
+  // Americas, Africa & Oceania
+  { city: 'New York', region: 'NY', countryCode: 'US', countryName: 'United States', lat: 40.7128, lng: -74.006 },
+  { city: 'San Francisco', region: 'CA', countryCode: 'US', countryName: 'United States', lat: 37.7749, lng: -122.4194 },
+  { city: 'Seattle', region: 'WA', countryCode: 'US', countryName: 'United States', lat: 47.6062, lng: -122.3321 },
+  { city: 'Los Angeles', region: 'CA', countryCode: 'US', countryName: 'United States', lat: 34.0522, lng: -118.2437 },
+  { city: 'Chicago', region: 'IL', countryCode: 'US', countryName: 'United States', lat: 41.8781, lng: -87.6298 },
+  { city: 'Boston', region: 'MA', countryCode: 'US', countryName: 'United States', lat: 42.3601, lng: -71.0589 },
+  { city: 'Toronto', countryCode: 'CA', countryName: 'Canada', lat: 43.6532, lng: -79.3832 },
+  { city: 'Vancouver', countryCode: 'CA', countryName: 'Canada', lat: 49.2827, lng: -123.1207 },
+  { city: 'Mexico City', countryCode: 'MX', countryName: 'Mexico', lat: 19.4326, lng: -99.1332 },
+  { city: 'Rio de Janeiro', countryCode: 'BR', countryName: 'Brazil', lat: -22.9068, lng: -43.1729 },
+  { city: 'Buenos Aires', countryCode: 'AR', countryName: 'Argentina', lat: -34.6037, lng: -58.3816 },
+  { city: 'Cairo', countryCode: 'EG', countryName: 'Egypt', lat: 30.0444, lng: 31.2357 },
+  { city: 'Marrakech', countryCode: 'MA', countryName: 'Morocco', lat: 31.6295, lng: -7.9811 },
+  { city: 'Cape Town', countryCode: 'ZA', countryName: 'South Africa', lat: -33.9249, lng: 18.4241 },
+  { city: 'Nairobi', countryCode: 'KE', countryName: 'Kenya', lat: -1.2921, lng: 36.8219 },
+  { city: 'Sydney', countryCode: 'AU', countryName: 'Australia', lat: -33.8688, lng: 151.2093 },
+  { city: 'Melbourne', countryCode: 'AU', countryName: 'Australia', lat: -37.8136, lng: 144.9631 },
+  { city: 'Auckland', countryCode: 'NZ', countryName: 'New Zealand', lat: -36.8485, lng: 174.7633 },
+  { city: 'Queenstown', countryCode: 'NZ', countryName: 'New Zealand', lat: -45.0312, lng: 168.6626 },
+];
+
+export const COMMON_COUNTRIES: readonly { code: string; name: string }[] = Array.from(
+  new Map(OFFLINE_CITIES.map((c) => [c.countryCode, { code: c.countryCode, name: c.countryName }])).values(),
+).sort((a, b) => a.name.localeCompare(b.name));

@@ -23,6 +23,8 @@ import {
   journalEntryPayloadSchema,
   lifeEraPayloadSchema,
   lifeMilestonePayloadSchema,
+  tripPayloadSchema,
+  tripStopPayloadSchema,
   type CiphertextEnvelopeV1,
   type DatePrecision,
   type FinanceAccountPayload,
@@ -54,6 +56,10 @@ import {
   type LifeMilestonePayload,
   type LifeMilestoneRecord,
   type SyncableEntity,
+  type TripPayload,
+  type TripRecord,
+  type TripStopPayload,
+  type TripStopRecord,
 } from '@life-tracker/contracts';
 import { decryptJson, encryptJson, type AadContext } from '@life-tracker/crypto';
 import {
@@ -67,6 +73,8 @@ import {
   apiCreateHabit,
   apiCreateHealthRecord,
   apiCreateMilestone,
+  apiCreateTrip,
+  apiCreateTripStop,
   apiDeleteEra,
   apiDeleteFinanceAccount,
   apiDeleteFinanceBudget,
@@ -78,13 +86,18 @@ import {
   apiDeleteHealthRecord,
   apiDeleteJournalEntry,
   apiDeleteMilestone,
+  apiDeleteTrip,
+  apiDeleteTripStop,
   apiDeltaSync,
+  apiReorderTripStops,
   apiUpdateEra,
   apiUpdateFinanceTransaction,
   apiUpdateGoal,
   apiUpdateHabit,
   apiUpdateHealthRecord,
   apiUpdateMilestone,
+  apiUpdateTrip,
+  apiUpdateTripStop,
   apiUpsertFinanceNetWorth,
   apiUpsertHabitLog,
   apiUpsertWeeklyJournal,
@@ -192,6 +205,12 @@ export interface DecryptedFinanceBudget {
 export interface DecryptedFinanceNetWorth {
   id: string; periodKey: string; occurredYear: number; version: number; keyVersion: number; payload: FinanceNetWorthPayload;
 }
+export interface DecryptedTrip {
+  id: string; periodKey: string; occurredYear: number; datePrecision: DatePrecision; version: number; keyVersion: number; payload: TripPayload;
+}
+export interface DecryptedTripStop {
+  id: string; tripId: string; stopOrder: number; occurredYear: number; datePrecision: DatePrecision; version: number; keyVersion: number; payload: TripStopPayload;
+}
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline';
 
@@ -248,6 +267,8 @@ interface DataContextValue {
   financeTransactions: DecryptedFinanceTransaction[];
   financeBudgets: DecryptedFinanceBudget[];
   financeNetWorth: DecryptedFinanceNetWorth[];
+  trips: DecryptedTrip[];
+  tripStops: DecryptedTripStop[];
   syncState: SyncState;
   lastSyncedAt: Date | null;
   syncError: string | null;
@@ -335,6 +356,26 @@ interface DataContextValue {
   deleteFinanceBudget: (b: DecryptedFinanceBudget) => Promise<void>;
   upsertFinanceNetWorth: (input: { periodKey: string; existing?: DecryptedFinanceNetWorth | null; payload: FinanceNetWorthPayload }) => Promise<void>;
   deleteFinanceNetWorth: (snapshot: DecryptedFinanceNetWorth) => Promise<void>;
+  saveTrip: (input: {
+    id?: string;
+    expectedVersion?: number;
+    periodKey: string;
+    occurredYear: number;
+    datePrecision: DatePrecision;
+    payload: TripPayload;
+  }) => Promise<DecryptedTrip>;
+  deleteTrip: (trip: DecryptedTrip) => Promise<void>;
+  saveTripStop: (input: {
+    id?: string;
+    expectedVersion?: number;
+    tripId: string;
+    stopOrder: number;
+    occurredYear: number;
+    datePrecision: DatePrecision;
+    payload: TripStopPayload;
+  }) => Promise<DecryptedTripStop>;
+  deleteTripStop: (stop: DecryptedTripStop) => Promise<void>;
+  reorderTripStops: (tripId: string, orderedStopIds: string[]) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -356,6 +397,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [financeTransactions, setFinanceTransactions] = useState<DecryptedFinanceTransaction[]>([]);
   const [financeBudgets, setFinanceBudgets] = useState<DecryptedFinanceBudget[]>([]);
   const [financeNetWorth, setFinanceNetWorth] = useState<DecryptedFinanceNetWorth[]>([]);
+  const [trips, setTrips] = useState<DecryptedTrip[]>([]);
+  const [tripStops, setTripStops] = useState<DecryptedTripStop[]>([]);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -374,6 +417,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     fTransactions: new Map<string, DecryptedFinanceTransaction>(),
     fBudgets: new Map<string, DecryptedFinanceBudget>(),
     fNetWorth: new Map<string, DecryptedFinanceNetWorth>(),
+    trips: new Map<string, DecryptedTrip>(),
+    tripStops: new Map<string, DecryptedTripStop>(),
   });
   const cursorRef = useRef<string>('0');
   const syncingRef = useRef(false);
@@ -440,6 +485,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         a.periodKey.localeCompare(b.periodKey),
       ),
     );
+    setTrips(
+      Array.from(m.trips.values()).sort((a, b) =>
+        b.payload.startDate.localeCompare(a.payload.startDate),
+      ),
+    );
+    setTripStops(
+      Array.from(m.tripStops.values()).sort(
+        (a, b) =>
+          a.tripId.localeCompare(b.tripId) || a.stopOrder - b.stopOrder,
+      ),
+    );
   }, []);
 
   const applyChanges = useCallback(
@@ -501,6 +557,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         key, userId, 'finance_net_worth_snapshots', (changes.finance_net_worth_snapshots ?? []) as FinanceNetWorthRecord[], m.fNetWorth,
         ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: financeNetWorthPayloadSchema.parse(raw) }),
       );
+      await applyEncryptedBatch<TripRecord, DecryptedTrip>(
+        key, userId, 'trips', (changes.trips ?? []) as TripRecord[], m.trips,
+        ({ row, raw }) => ({ id: row.id, periodKey: row.periodKey, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: tripPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<TripStopRecord, DecryptedTripStop>(
+        key, userId, 'trip_stops', (changes.trip_stops ?? []) as TripStopRecord[], m.tripStops,
+        ({ row, raw }) => ({ id: row.id, tripId: row.tripId, stopOrder: row.stopOrder, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: tripStopPayloadSchema.parse(raw) }),
+      );
     },
     [],
   );
@@ -554,6 +618,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         fTransactions: new Map(),
         fBudgets: new Map(),
         fNetWorth: new Map(),
+        trips: new Map(),
+        tripStops: new Map(),
       };
       cursorRef.current = '0';
       flushState();
@@ -888,10 +954,75 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await persistSingle('finance_net_worth_snapshots', tombstone);
   }, [persistSingle]);
 
+  const saveTrip = useCallback<DataContextValue['saveTrip']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = tripPayloadSchema.parse(input.payload);
+    const id = input.id ?? crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'trips', id, keyVersion));
+    const saved =
+      input.id && input.expectedVersion
+        ? await apiUpdateTrip(id, { periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+        : await apiCreateTrip({ id, periodKey: input.periodKey, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, encryptedPayload });
+    const next: DecryptedTrip = { id: saved.id, periodKey: saved.periodKey, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, version: saved.version, keyVersion: saved.keyVersion, payload };
+    mapsRef.current.trips.set(next.id, next);
+    await persistSingle('trips', saved);
+    return next;
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteTrip = useCallback(async (trip: DecryptedTrip) => {
+    const tombstone = await apiDeleteTrip(trip.id, trip.version);
+    mapsRef.current.trips.delete(trip.id);
+    for (const [stopId, stop] of mapsRef.current.tripStops.entries()) {
+      if (stop.tripId === trip.id) {
+        mapsRef.current.tripStops.delete(stopId);
+      }
+    }
+    await persistSingle('trips', tombstone);
+  }, [persistSingle]);
+
+  const saveTripStop = useCallback<DataContextValue['saveTripStop']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = tripStopPayloadSchema.parse(input.payload);
+    const id = input.id ?? crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'trip_stops', id, keyVersion));
+    const saved =
+      input.id && input.expectedVersion
+        ? await apiUpdateTripStop(id, { stopOrder: input.stopOrder, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+        : await apiCreateTripStop(input.tripId, { id, stopOrder: input.stopOrder, occurredYear: input.occurredYear, datePrecision: input.datePrecision, keyVersion, encryptedPayload });
+    const next: DecryptedTripStop = { id: saved.id, tripId: saved.tripId, stopOrder: saved.stopOrder, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, version: saved.version, keyVersion: saved.keyVersion, payload };
+    mapsRef.current.tripStops.set(next.id, next);
+    await persistSingle('trip_stops', saved);
+    return next;
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteTripStop = useCallback(async (stop: DecryptedTripStop) => {
+    const tombstone = await apiDeleteTripStop(stop.id, stop.version);
+    mapsRef.current.tripStops.delete(stop.id);
+    await persistSingle('trip_stops', tombstone);
+  }, [persistSingle]);
+
+  const reorderTripStops = useCallback(async (tripId: string, orderedStopIds: string[]) => {
+    if (!me) throw new Error('Not signed in');
+    const updatedRows = await apiReorderTripStops(tripId, orderedStopIds);
+    for (const row of updatedRows) {
+      const existing = mapsRef.current.tripStops.get(row.id);
+      if (existing) {
+        mapsRef.current.tripStops.set(row.id, {
+          ...existing,
+          stopOrder: row.stopOrder,
+          version: row.version,
+        });
+      }
+    }
+    await saveCachedEntities(me.userId, cursorRef.current, { trip_stops: updatedRows });
+    flushState();
+  }, [me, flushState]);
+
   const value = useMemo<DataContextValue>(
     () => ({
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
+      trips, tripStops,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
@@ -901,10 +1032,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       createFinanceAccount, deleteFinanceAccount, createFinanceCategory, deleteFinanceCategory,
       saveFinanceTransaction, deleteFinanceTransaction,
       createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
+      saveTrip, deleteTrip, saveTripStop, deleteTripStop, reorderTripStops,
     }),
     [
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
+      trips, tripStops,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
@@ -914,6 +1047,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       createFinanceAccount, deleteFinanceAccount, createFinanceCategory, deleteFinanceCategory,
       saveFinanceTransaction, deleteFinanceTransaction,
       createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
+      saveTrip, deleteTrip, saveTripStop, deleteTripStop, reorderTripStops,
     ],
   );
 

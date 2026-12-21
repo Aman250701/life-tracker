@@ -43,10 +43,10 @@ const CORE_LINKS = [
   { to: '/habits', label: 'Habits', icon: CheckSquare, end: false },
   { to: '/health', label: 'Health', icon: HeartPulse, end: false },
   { to: '/finance', label: 'Finance', icon: Wallet, end: false },
+  { to: '/travel', label: 'Travel', icon: Compass, end: false },
 ] as const;
 
 const PLANNED_ITEMS = [
-  { label: 'Travel', badge: 'M7', icon: Compass },
   { label: 'Library', badge: 'M8', icon: BookMarked },
   { label: 'Retrospectives', badge: 'M9', icon: Sparkles },
 ] as const;
@@ -278,6 +278,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 { to: '/goals', label: 'Goals', icon: Target },
                 { to: '/habits', label: 'Habits', icon: CheckSquare },
                 { to: '/health', label: 'Health', icon: HeartPulse },
+                { to: '/travel', label: 'Travel', icon: Compass },
                 { to: '/settings', label: 'Settings & Vault', icon: Settings },
               ].map(({ to, label, icon: Icon }) => (
                 <NavLink

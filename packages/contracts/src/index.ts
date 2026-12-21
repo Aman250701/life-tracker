@@ -263,6 +263,8 @@ export const SYNCABLE_ENTITIES = [
   'finance_transactions',
   'finance_budgets',
   'finance_net_worth_snapshots',
+  'trips',
+  'trip_stops',
 ] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
 
@@ -595,6 +597,81 @@ export type FinanceNetWorthPayload = z.infer<typeof financeNetWorthPayloadSchema
 export const financeNetWorthRecordSchema = financeBudgetRecordSchema;
 export type FinanceNetWorthRecord = z.infer<typeof financeNetWorthRecordSchema>;
 
+// ---------------------------------------------------------------------------
+// Milestone M7: Travel History & Interactive Maps
+// ---------------------------------------------------------------------------
+
+export const transportModeSchema = z.enum([
+  'flight',
+  'train',
+  'car',
+  'bus',
+  'ship',
+  'bike',
+  'walk',
+  'other',
+]);
+export type TransportMode = z.infer<typeof transportModeSchema>;
+
+export const tripPayloadSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  startDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/),
+  endDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable(),
+  summary: z.string().max(4000).optional(),
+  companions: z.string().max(240).optional(),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#10b981'),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+  budgetMinor: z.number().int().min(0).nullable().optional(),
+  currency: z.string().trim().length(3).toUpperCase().optional(),
+});
+export type TripPayload = z.infer<typeof tripPayloadSchema>;
+
+export const tripRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodKey: z.string().min(4).max(7),
+  occurredYear: z.number().int(),
+  datePrecision: datePrecisionSchema,
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type TripRecord = z.infer<typeof tripRecordSchema>;
+
+export const tripStopPayloadSchema = z.object({
+  placeName: z.string().trim().min(1).max(120),
+  city: z.string().trim().max(120).optional(),
+  region: z.string().trim().max(120).optional(),
+  countryCode: z.string().trim().length(2).toUpperCase(),
+  countryName: z.string().trim().min(1).max(100),
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+  arrivalDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable().optional(),
+  departureDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable().optional(),
+  transportMode: transportModeSchema.default('flight'),
+  notes: z.string().max(2000).optional(),
+});
+export type TripStopPayload = z.infer<typeof tripStopPayloadSchema>;
+
+export const tripStopRecordSchema = z.object({
+  id: z.string().uuid(),
+  tripId: z.string().uuid(),
+  stopOrder: z.number().int().min(0),
+  occurredYear: z.number().int(),
+  datePrecision: datePrecisionSchema,
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type TripStopRecord = z.infer<typeof tripStopRecordSchema>;
+
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
@@ -610,6 +687,8 @@ export const syncResponseSchema = z.object({
     finance_transactions: z.array(financeTransactionRecordSchema).optional(),
     finance_budgets: z.array(financeBudgetRecordSchema).optional(),
     finance_net_worth_snapshots: z.array(financeNetWorthRecordSchema).optional(),
+    trips: z.array(tripRecordSchema).optional(),
+    trip_stops: z.array(tripStopRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),
@@ -618,3 +697,4 @@ export type SyncResponse = z.infer<typeof syncResponseSchema>;
 
 export * from './life-grid.js';
 export * from './finance.js';
+export * from './travel.js';

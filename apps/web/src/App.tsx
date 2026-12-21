@@ -12,6 +12,7 @@ import { JournalPage } from './pages/JournalPage';
 import { LifeGridPage } from './pages/LifeGridPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
+import { TravelPage } from './pages/TravelPage';
 import { VaultSetupPage } from './pages/VaultSetupPage';
 import { VaultUnlockPage } from './pages/VaultUnlockPage';
 
@@ -66,6 +67,7 @@ function AppRoutes() {
         <Route path="/habits" element={<HabitsPage />} />
         <Route path="/health" element={<HealthPage />} />
         <Route path="/finance" element={<FinancePage />} />
+        <Route path="/travel" element={<TravelPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

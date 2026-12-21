@@ -12,6 +12,7 @@ import { JournalModule } from './journal/journal.module';
 import { LifeGridModule } from './life-grid/life-grid.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SyncModule } from './sync/sync.module';
+import { TravelModule } from './travel/travel.module';
 import { VaultModule } from './vault/vault.module';
 
 @Module({
@@ -30,6 +31,7 @@ import { VaultModule } from './vault/vault.module';
     HabitsModule,
     HealthRecordsModule,
     FinanceModule,
+    TravelModule,
     SyncModule,
     HealthModule,
   ],

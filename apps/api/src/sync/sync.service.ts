@@ -19,6 +19,7 @@ import {
   serializeLifeEra,
   serializeMilestone,
 } from '../life-grid/life-grid.service';
+import { serializeTrip, serializeTripStop } from '../travel/travel.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const ALLOWED_SET = new Set<string>(SYNCABLE_ENTITIES);
@@ -58,6 +59,8 @@ export class SyncService {
       rawTransactions,
       rawBudgets,
       rawNetWorth,
+      rawTrips,
+      rawTripStops,
     ] = await Promise.all([
       fetchTable('life_eras', () =>
         this.prisma.lifeEra.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
@@ -98,6 +101,12 @@ export class SyncService {
       fetchTable('finance_net_worth_snapshots', () =>
         this.prisma.financeNetWorthSnapshot.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
+      fetchTable('trips', () =>
+        this.prisma.trip.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('trip_stops', () =>
+        this.prisma.tripStop.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
     ]);
 
     let minTruncatedSeq: bigint | null = null;
@@ -126,6 +135,8 @@ export class SyncService {
     const transactions = recordCutoff(rawTransactions);
     const budgets = recordCutoff(rawBudgets);
     const netWorth = recordCutoff(rawNetWorth);
+    const trips = recordCutoff(rawTrips);
+    const tripStops = recordCutoff(rawTripStops);
 
     const cutoff = minTruncatedSeq;
     let maxReturned = cursor;
@@ -151,6 +162,8 @@ export class SyncService {
     if (entities.includes('finance_transactions')) changes.finance_transactions = clamp(transactions).map(serializeTransaction);
     if (entities.includes('finance_budgets')) changes.finance_budgets = clamp(budgets).map(serializeBudget);
     if (entities.includes('finance_net_worth_snapshots')) changes.finance_net_worth_snapshots = clamp(netWorth).map(serializeNetWorth);
+    if (entities.includes('trips')) changes.trips = clamp(trips).map(serializeTrip);
+    if (entities.includes('trip_stops')) changes.trip_stops = clamp(tripStops).map(serializeTripStop);
 
     return {
       changes,
