@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
@@ -130,15 +130,33 @@ export function WorldTravelMap({
     };
   }
 
-  function handleWheel(event: WheelEvent<SVGSVGElement>) {
-    event.preventDefault();
-    const factor = event.deltaY < 0 ? 1.2 : 1 / 1.2;
-    setZoom((prev) => {
-      const next = Math.min(8, Math.max(1, Number((prev * factor).toFixed(2))));
-      setPan((p) => clampPan(p.x, p.y, next));
-      return next;
-    });
-  }
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onNativeWheel = (event: globalThis.WheelEvent) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.2 : 1 / 1.2;
+      setZoom((prev) => {
+        const next = Math.min(8, Math.max(1, Number((prev * factor).toFixed(2))));
+        setPan((p) => {
+          const maxOffsetX = (WIDTH * (next - 1)) / 2;
+          const maxOffsetY = (HEIGHT * (next - 1)) / 2;
+          return {
+            x: Math.max(-maxOffsetX, Math.min(maxOffsetX, p.x)),
+            y: Math.max(-maxOffsetY, Math.min(maxOffsetY, p.y)),
+          };
+        });
+        return next;
+      });
+    };
+    const onResize = () => setHoverLabel(null);
+    svg.addEventListener('wheel', onNativeWheel, { passive: false });
+    window.addEventListener('resize', onResize);
+    return () => {
+      svg.removeEventListener('wheel', onNativeWheel);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
 
   function handleMouseDown(event: MouseEvent<SVGSVGElement>) {
     if (event.button !== 0) return;
@@ -247,7 +265,6 @@ export function WorldTravelMap({
         className={`block h-[360px] w-full select-none sm:h-[440px] ${
           pickMode ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
         }`}
-        onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}

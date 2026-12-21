@@ -256,6 +256,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile "More" sheet */}
       {mobileMenuOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="More pages"
           className="animate-fade-in fixed inset-0 z-50 flex items-end bg-black/70 backdrop-blur-sm md:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
