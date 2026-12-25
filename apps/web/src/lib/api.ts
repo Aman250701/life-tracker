@@ -14,6 +14,8 @@ import {
   journalEntryRecordSchema,
   lifeEraRecordSchema,
   lifeMilestoneRecordSchema,
+  mediaItemRecordSchema,
+  mediaSessionRecordSchema,
   meResponseSchema,
   refreshResponseSchema,
   syncResponseSchema,
@@ -39,6 +41,8 @@ import {
   type JournalEntryRecord,
   type LifeEraRecord,
   type LifeMilestoneRecord,
+  type MediaItemRecord,
+  type MediaSessionRecord,
   type MeResponse,
   type SyncResponse,
   type TripRecord,
@@ -688,4 +692,24 @@ export async function apiReorderTripStops(tripId: string, orderedStopIds: string
     body: JSON.stringify({ orderedStopIds }),
   })) as unknown[];
   return rows.map((r) => tripStopRecordSchema.parse(r));
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M8: Library (Books, Movies, Learning & Experiences)
+// ---------------------------------------------------------------------------
+
+export async function apiCreateMediaItem(payload: { id: string; occurredYear?: number | null; datePrecision: DatePrecision; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<MediaItemRecord> {
+  return mediaItemRecordSchema.parse(await requestJson('/media', { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiUpdateMediaItem(id: string, payload: { occurredYear?: number | null; datePrecision: DatePrecision; keyVersion: number; expectedVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<MediaItemRecord> {
+  return mediaItemRecordSchema.parse(await requestJson(`/media/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteMediaItem(id: string, expectedVersion: number): Promise<MediaItemRecord> {
+  return mediaItemRecordSchema.parse(await requestJson(`/media/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+export async function apiCreateMediaSession(mediaItemId: string, payload: { id: string; periodKey: string; occurredYear: number; keyVersion: number; encryptedPayload: CiphertextEnvelopeV1 }): Promise<MediaSessionRecord> {
+  return mediaSessionRecordSchema.parse(await requestJson(`/media/${encodeURIComponent(mediaItemId)}/sessions`, { method: 'POST', body: JSON.stringify(payload) }));
+}
+export async function apiDeleteMediaSession(id: string, expectedVersion: number): Promise<MediaSessionRecord> {
+  return mediaSessionRecordSchema.parse(await requestJson(`/media-sessions/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
 }

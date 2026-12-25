@@ -9,6 +9,7 @@ import { HabitsModule } from './habits/habits.module';
 import { HealthModule } from './health/health.module';
 import { HealthRecordsModule } from './health-records/health-records.module';
 import { JournalModule } from './journal/journal.module';
+import { LibraryModule } from './library/library.module';
 import { LifeGridModule } from './life-grid/life-grid.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SyncModule } from './sync/sync.module';
@@ -32,6 +33,7 @@ import { VaultModule } from './vault/vault.module';
     HealthRecordsModule,
     FinanceModule,
     TravelModule,
+    LibraryModule,
     SyncModule,
     HealthModule,
   ],

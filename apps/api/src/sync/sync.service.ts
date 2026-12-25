@@ -16,6 +16,10 @@ import { serializeHabit, serializeHabitLog } from '../habits/habits.service';
 import { serializeHealthRecord } from '../health-records/health-records.service';
 import { serializeJournalEntry } from '../journal/journal.service';
 import {
+  serializeMediaItem,
+  serializeMediaSession,
+} from '../library/library.service';
+import {
   serializeLifeEra,
   serializeMilestone,
 } from '../life-grid/life-grid.service';
@@ -61,6 +65,8 @@ export class SyncService {
       rawNetWorth,
       rawTrips,
       rawTripStops,
+      rawMediaItems,
+      rawMediaSessions,
     ] = await Promise.all([
       fetchTable('life_eras', () =>
         this.prisma.lifeEra.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
@@ -107,6 +113,12 @@ export class SyncService {
       fetchTable('trip_stops', () =>
         this.prisma.tripStop.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
+      fetchTable('media_items', () =>
+        this.prisma.mediaItem.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
+      fetchTable('media_sessions', () =>
+        this.prisma.mediaSession.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
     ]);
 
     let minTruncatedSeq: bigint | null = null;
@@ -137,6 +149,8 @@ export class SyncService {
     const netWorth = recordCutoff(rawNetWorth);
     const trips = recordCutoff(rawTrips);
     const tripStops = recordCutoff(rawTripStops);
+    const mediaItems = recordCutoff(rawMediaItems);
+    const mediaSessions = recordCutoff(rawMediaSessions);
 
     const cutoff = minTruncatedSeq;
     let maxReturned = cursor;
@@ -164,6 +178,8 @@ export class SyncService {
     if (entities.includes('finance_net_worth_snapshots')) changes.finance_net_worth_snapshots = clamp(netWorth).map(serializeNetWorth);
     if (entities.includes('trips')) changes.trips = clamp(trips).map(serializeTrip);
     if (entities.includes('trip_stops')) changes.trip_stops = clamp(tripStops).map(serializeTripStop);
+    if (entities.includes('media_items')) changes.media_items = clamp(mediaItems).map(serializeMediaItem);
+    if (entities.includes('media_sessions')) changes.media_sessions = clamp(mediaSessions).map(serializeMediaSession);
 
     return {
       changes,

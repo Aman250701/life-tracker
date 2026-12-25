@@ -265,6 +265,8 @@ export const SYNCABLE_ENTITIES = [
   'finance_net_worth_snapshots',
   'trips',
   'trip_stops',
+  'media_items',
+  'media_sessions',
 ] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
 
@@ -672,6 +674,87 @@ export const tripStopRecordSchema = z.object({
 });
 export type TripStopRecord = z.infer<typeof tripStopRecordSchema>;
 
+// ---------------------------------------------------------------------------
+// Milestone M8: Books, Movies, Learning & Personal Experiences
+// ---------------------------------------------------------------------------
+
+export const mediaKindSchema = z.enum([
+  'book',
+  'movie',
+  'show',
+  'course',
+  'podcast',
+  'article',
+  'experience',
+  'other',
+]);
+export type MediaKind = z.infer<typeof mediaKindSchema>;
+
+export const mediaStatusSchema = z.enum([
+  'planned',
+  'in_progress',
+  'completed',
+  'paused',
+  'dropped',
+]);
+export type MediaStatus = z.infer<typeof mediaStatusSchema>;
+
+export const mediaItemPayloadSchema = z.object({
+  kind: mediaKindSchema,
+  title: z.string().trim().min(1).max(160),
+  creator: z.string().trim().max(120).optional(),
+  status: mediaStatusSchema.default('planned'),
+  rating: z.number().int().min(1).max(5).nullable().optional(),
+  progressCurrent: z.number().finite().min(0).nullable().optional(),
+  progressTotal: z.number().finite().min(0).nullable().optional(),
+  progressUnit: z.string().trim().max(24).optional(),
+  startedDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable().optional(),
+  finishedDate: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable().optional(),
+  url: z.string().trim().max(500).optional(),
+  tags: z.array(z.string().trim().min(1).max(32)).max(20).optional(),
+  takeaways: z.string().max(4000).optional(),
+  quotes: z.string().max(4000).optional(),
+  notes: z.string().max(4000).optional(),
+});
+export type MediaItemPayload = z.infer<typeof mediaItemPayloadSchema>;
+
+export const mediaItemRecordSchema = z.object({
+  id: z.string().uuid(),
+  occurredYear: z.number().int().nullable(),
+  datePrecision: datePrecisionSchema,
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type MediaItemRecord = z.infer<typeof mediaItemRecordSchema>;
+
+export const mediaSessionPayloadSchema = z.object({
+  date: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).optional(),
+  durationMinutes: z.number().int().min(0).max(2400).nullable().optional(),
+  progressDelta: z.number().finite().min(0).nullable().optional(),
+  note: z.string().max(1000).optional(),
+});
+export type MediaSessionPayload = z.infer<typeof mediaSessionPayloadSchema>;
+
+export const mediaSessionRecordSchema = z.object({
+  id: z.string().uuid(),
+  mediaItemId: z.string().uuid(),
+  periodKey: z.string().min(4).max(10),
+  occurredYear: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type MediaSessionRecord = z.infer<typeof mediaSessionRecordSchema>;
+
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
@@ -689,6 +772,8 @@ export const syncResponseSchema = z.object({
     finance_net_worth_snapshots: z.array(financeNetWorthRecordSchema).optional(),
     trips: z.array(tripRecordSchema).optional(),
     trip_stops: z.array(tripStopRecordSchema).optional(),
+    media_items: z.array(mediaItemRecordSchema).optional(),
+    media_sessions: z.array(mediaSessionRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Activity,
   BookMarked,
@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Search,
   Settings,
   Sparkles,
   Target,
@@ -27,6 +28,7 @@ import { getIsoWeekKey, getTodayIsoDate } from '@life-tracker/contracts';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVault } from '../context/VaultContext';
+import { GlobalSearchModal } from './GlobalSearchModal';
 
 function formatCountdown(totalSeconds: number | null): string {
   if (totalSeconds === null) return '';
@@ -44,10 +46,10 @@ const CORE_LINKS = [
   { to: '/health', label: 'Health', icon: HeartPulse, end: false },
   { to: '/finance', label: 'Finance', icon: Wallet, end: false },
   { to: '/travel', label: 'Travel', icon: Compass, end: false },
+  { to: '/library', label: 'Library', icon: BookMarked, end: false },
 ] as const;
 
 const PLANNED_ITEMS = [
-  { label: 'Library', badge: 'M8', icon: BookMarked },
   { label: 'Retrospectives', badge: 'M9', icon: Sparkles },
 ] as const;
 
@@ -57,6 +59,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { syncState, syncNow } = useData();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const currentIsoWeek = getIsoWeekKey(getTodayIsoDate());
 
@@ -183,6 +197,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Global search (Ctrl+K)"
+              className="inline-flex items-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.03] px-2.5 py-1 text-xs text-zinc-400 transition hover:border-emerald-400/40 hover:bg-emerald-500/10 hover:text-zinc-200"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="hidden rounded border border-white/10 bg-white/[0.04] px-1 font-mono text-[10px] text-zinc-500 md:inline">
+                Ctrl K
+              </kbd>
+            </button>
+            <button
+              type="button"
               onClick={() => void syncNow()}
               title="Delta sync encrypted records"
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
@@ -282,6 +308,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 { to: '/habits', label: 'Habits', icon: CheckSquare },
                 { to: '/health', label: 'Health', icon: HeartPulse },
                 { to: '/travel', label: 'Travel', icon: Compass },
+                { to: '/library', label: 'Library', icon: BookMarked },
                 { to: '/settings', label: 'Settings & Vault', icon: Settings },
               ].map(({ to, label, icon: Icon }) => (
                 <NavLink
@@ -309,6 +336,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+
+      {searchOpen && <GlobalSearchModal onClose={() => setSearchOpen(false)} />}
     </div>
   );
 }

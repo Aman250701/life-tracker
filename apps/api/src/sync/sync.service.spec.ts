@@ -79,6 +79,8 @@ describe('SyncService', () => {
       financeNetWorthSnapshot: { findMany: jest.fn().mockResolvedValueOnce([]) },
       trip: { findMany: jest.fn().mockResolvedValueOnce([]) },
       tripStop: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      mediaItem: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      mediaSession: { findMany: jest.fn().mockResolvedValueOnce([]) },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 
@@ -107,6 +109,8 @@ describe('SyncService', () => {
       financeNetWorthSnapshot: { findMany: jest.fn() },
       trip: { findMany: jest.fn() },
       tripStop: { findMany: jest.fn() },
+      mediaItem: { findMany: jest.fn() },
+      mediaSession: { findMany: jest.fn() },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 

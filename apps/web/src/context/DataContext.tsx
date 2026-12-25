@@ -23,6 +23,8 @@ import {
   journalEntryPayloadSchema,
   lifeEraPayloadSchema,
   lifeMilestonePayloadSchema,
+  mediaItemPayloadSchema,
+  mediaSessionPayloadSchema,
   tripPayloadSchema,
   tripStopPayloadSchema,
   type CiphertextEnvelopeV1,
@@ -55,6 +57,10 @@ import {
   type LifeEraRecord,
   type LifeMilestonePayload,
   type LifeMilestoneRecord,
+  type MediaItemPayload,
+  type MediaItemRecord,
+  type MediaSessionPayload,
+  type MediaSessionRecord,
   type SyncableEntity,
   type TripPayload,
   type TripRecord,
@@ -72,6 +78,8 @@ import {
   apiCreateGoalCheckIn,
   apiCreateHabit,
   apiCreateHealthRecord,
+  apiCreateMediaItem,
+  apiCreateMediaSession,
   apiCreateMilestone,
   apiCreateTrip,
   apiCreateTripStop,
@@ -85,6 +93,8 @@ import {
   apiDeleteHabit,
   apiDeleteHealthRecord,
   apiDeleteJournalEntry,
+  apiDeleteMediaItem,
+  apiDeleteMediaSession,
   apiDeleteMilestone,
   apiDeleteTrip,
   apiDeleteTripStop,
@@ -95,6 +105,7 @@ import {
   apiUpdateGoal,
   apiUpdateHabit,
   apiUpdateHealthRecord,
+  apiUpdateMediaItem,
   apiUpdateMilestone,
   apiUpdateTrip,
   apiUpdateTripStop,
@@ -211,6 +222,12 @@ export interface DecryptedTrip {
 export interface DecryptedTripStop {
   id: string; tripId: string; stopOrder: number; occurredYear: number; datePrecision: DatePrecision; version: number; keyVersion: number; payload: TripStopPayload;
 }
+export interface DecryptedMediaItem {
+  id: string; occurredYear: number | null; datePrecision: DatePrecision; version: number; keyVersion: number; payload: MediaItemPayload;
+}
+export interface DecryptedMediaSession {
+  id: string; mediaItemId: string; periodKey: string; occurredYear: number; version: number; keyVersion: number; payload: MediaSessionPayload;
+}
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline';
 
@@ -269,6 +286,8 @@ interface DataContextValue {
   financeNetWorth: DecryptedFinanceNetWorth[];
   trips: DecryptedTrip[];
   tripStops: DecryptedTripStop[];
+  mediaItems: DecryptedMediaItem[];
+  mediaSessions: DecryptedMediaSession[];
   syncState: SyncState;
   lastSyncedAt: Date | null;
   syncError: string | null;
@@ -376,6 +395,21 @@ interface DataContextValue {
   }) => Promise<DecryptedTripStop>;
   deleteTripStop: (stop: DecryptedTripStop) => Promise<void>;
   reorderTripStops: (tripId: string, orderedStopIds: string[]) => Promise<void>;
+  saveMediaItem: (input: {
+    id?: string;
+    expectedVersion?: number;
+    occurredYear?: number | null;
+    datePrecision: DatePrecision;
+    payload: MediaItemPayload;
+  }) => Promise<DecryptedMediaItem>;
+  deleteMediaItem: (item: DecryptedMediaItem) => Promise<void>;
+  addMediaSession: (input: {
+    mediaItemId: string;
+    periodKey: string;
+    occurredYear: number;
+    payload: MediaSessionPayload;
+  }) => Promise<void>;
+  deleteMediaSession: (session: DecryptedMediaSession) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -399,6 +433,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [financeNetWorth, setFinanceNetWorth] = useState<DecryptedFinanceNetWorth[]>([]);
   const [trips, setTrips] = useState<DecryptedTrip[]>([]);
   const [tripStops, setTripStops] = useState<DecryptedTripStop[]>([]);
+  const [mediaItems, setMediaItems] = useState<DecryptedMediaItem[]>([]);
+  const [mediaSessions, setMediaSessions] = useState<DecryptedMediaSession[]>([]);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -419,6 +455,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     fNetWorth: new Map<string, DecryptedFinanceNetWorth>(),
     trips: new Map<string, DecryptedTrip>(),
     tripStops: new Map<string, DecryptedTripStop>(),
+    mediaItems: new Map<string, DecryptedMediaItem>(),
+    mediaSessions: new Map<string, DecryptedMediaSession>(),
   });
   const cursorRef = useRef<string>('0');
   const syncingRef = useRef(false);
@@ -496,6 +534,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
           a.tripId.localeCompare(b.tripId) || a.stopOrder - b.stopOrder,
       ),
     );
+    setMediaItems(
+      Array.from(m.mediaItems.values()).sort((a, b) => {
+        const ya = a.occurredYear ?? 0;
+        const yb = b.occurredYear ?? 0;
+        return yb - ya || a.payload.title.localeCompare(b.payload.title);
+      }),
+    );
+    setMediaSessions(
+      Array.from(m.mediaSessions.values()).sort((a, b) =>
+        b.periodKey.localeCompare(a.periodKey),
+      ),
+    );
   }, []);
 
   const applyChanges = useCallback(
@@ -565,6 +615,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         key, userId, 'trip_stops', (changes.trip_stops ?? []) as TripStopRecord[], m.tripStops,
         ({ row, raw }) => ({ id: row.id, tripId: row.tripId, stopOrder: row.stopOrder, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: tripStopPayloadSchema.parse(raw) }),
       );
+      await applyEncryptedBatch<MediaItemRecord, DecryptedMediaItem>(
+        key, userId, 'media_items', (changes.media_items ?? []) as MediaItemRecord[], m.mediaItems,
+        ({ row, raw }) => ({ id: row.id, occurredYear: row.occurredYear, datePrecision: row.datePrecision, version: row.version, keyVersion: row.keyVersion, payload: mediaItemPayloadSchema.parse(raw) }),
+      );
+      await applyEncryptedBatch<MediaSessionRecord, DecryptedMediaSession>(
+        key, userId, 'media_sessions', (changes.media_sessions ?? []) as MediaSessionRecord[], m.mediaSessions,
+        ({ row, raw }) => ({ id: row.id, mediaItemId: row.mediaItemId, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: mediaSessionPayloadSchema.parse(raw) }),
+      );
     },
     [],
   );
@@ -620,6 +678,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         fNetWorth: new Map(),
         trips: new Map(),
         tripStops: new Map(),
+        mediaItems: new Map(),
+        mediaSessions: new Map(),
       };
       cursorRef.current = '0';
       flushState();
@@ -1018,11 +1078,51 @@ export function DataProvider({ children }: { children: ReactNode }) {
     flushState();
   }, [me, flushState]);
 
+  const saveMediaItem = useCallback<DataContextValue['saveMediaItem']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = mediaItemPayloadSchema.parse(input.payload);
+    const id = input.id ?? crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'media_items', id, keyVersion));
+    const saved =
+      input.id && input.expectedVersion
+        ? await apiUpdateMediaItem(id, { occurredYear: input.occurredYear ?? null, datePrecision: input.datePrecision, keyVersion, expectedVersion: input.expectedVersion, encryptedPayload })
+        : await apiCreateMediaItem({ id, occurredYear: input.occurredYear ?? null, datePrecision: input.datePrecision, keyVersion, encryptedPayload });
+    const next: DecryptedMediaItem = { id: saved.id, occurredYear: saved.occurredYear, datePrecision: saved.datePrecision, version: saved.version, keyVersion: saved.keyVersion, payload };
+    mapsRef.current.mediaItems.set(next.id, next);
+    await persistSingle('media_items', saved);
+    return next;
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteMediaItem = useCallback(async (item: DecryptedMediaItem) => {
+    const tombstone = await apiDeleteMediaItem(item.id, item.version);
+    mapsRef.current.mediaItems.delete(item.id);
+    for (const [sid, s] of mapsRef.current.mediaSessions.entries()) {
+      if (s.mediaItemId === item.id) mapsRef.current.mediaSessions.delete(sid);
+    }
+    await persistSingle('media_items', tombstone);
+  }, [persistSingle]);
+
+  const addMediaSession = useCallback<DataContextValue['addMediaSession']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = mediaSessionPayloadSchema.parse(input.payload);
+    const id = crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'media_sessions', id, keyVersion));
+    const saved = await apiCreateMediaSession(input.mediaItemId, { id, periodKey: input.periodKey, occurredYear: input.occurredYear, keyVersion, encryptedPayload });
+    mapsRef.current.mediaSessions.set(saved.id, { id: saved.id, mediaItemId: saved.mediaItemId, periodKey: saved.periodKey, occurredYear: saved.occurredYear, version: saved.version, keyVersion: saved.keyVersion, payload });
+    await persistSingle('media_sessions', saved);
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteMediaSession = useCallback(async (session: DecryptedMediaSession) => {
+    const tombstone = await apiDeleteMediaSession(session.id, session.version);
+    mapsRef.current.mediaSessions.delete(session.id);
+    await persistSingle('media_sessions', tombstone);
+  }, [persistSingle]);
+
   const value = useMemo<DataContextValue>(
     () => ({
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
-      trips, tripStops,
+      trips, tripStops, mediaItems, mediaSessions,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
@@ -1033,11 +1133,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveFinanceTransaction, deleteFinanceTransaction,
       createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
       saveTrip, deleteTrip, saveTripStop, deleteTripStop, reorderTripStops,
+      saveMediaItem, deleteMediaItem, addMediaSession, deleteMediaSession,
     }),
     [
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
-      trips, tripStops,
+      trips, tripStops, mediaItems, mediaSessions,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
@@ -1048,6 +1149,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveFinanceTransaction, deleteFinanceTransaction,
       createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
       saveTrip, deleteTrip, saveTripStop, deleteTripStop, reorderTripStops,
+      saveMediaItem, deleteMediaItem, addMediaSession, deleteMediaSession,
     ],
   );
 
