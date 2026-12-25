@@ -22,6 +22,7 @@ import {
   PartialDateInput,
 } from '../components/PartialDateInput';
 import { useData, type DecryptedHealthRecord } from '../context/DataContext';
+import { useTheme } from '../context/ThemeContext';
 import { useVault } from '../context/VaultContext';
 
 const KINDS: Array<{ id: HealthRecordKind | 'all'; label: string }> = [
@@ -57,6 +58,8 @@ const METRIC_PRESETS = [
 
 export function HealthPage() {
   const { profile } = useVault();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const { healthRecords, saveHealthRecord, deleteHealthRecord } = useData();
   const today = getTodayIsoDate();
 
@@ -276,23 +279,23 @@ export function HealthPage() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
-                <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-                <XAxis dataKey="date" stroke="#71717a" fontSize={11} />
-                <YAxis stroke="#71717a" fontSize={11} domain={['auto', 'auto']} />
+                <CartesianGrid stroke={isLight ? '#e2e8f0' : '#27272a'} strokeDasharray="3 3" />
+                <XAxis dataKey="date" stroke={isLight ? '#64748b' : '#71717a'} fontSize={11} />
+                <YAxis stroke={isLight ? '#64748b' : '#71717a'} fontSize={11} domain={['auto', 'auto']} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#14171c',
-                    border: '1px solid rgba(255,255,255,0.12)',
+                    backgroundColor: isLight ? '#ffffff' : '#14171c',
+                    border: isLight ? '1px solid rgba(15,23,42,0.12)' : '1px solid rgba(255,255,255,0.12)',
                     borderRadius: '10px',
                     fontSize: '12px',
-                    color: '#f4f4f5',
+                    color: isLight ? '#18181b' : '#f4f4f5',
                   }}
                 />
                 <Line
                   type="monotone"
                   dataKey="value"
                   name={chartMetric === 'blood_pressure' ? 'Systolic' : chartMetric}
-                  stroke="#34d399"
+                  stroke={isLight ? '#059669' : '#34d399'}
                   strokeWidth={2}
                   dot={{ r: 3 }}
                   isAnimationActive={false}
@@ -302,7 +305,7 @@ export function HealthPage() {
                     type="monotone"
                     dataKey="diastolic"
                     name="Diastolic"
-                    stroke="#60a5fa"
+                    stroke={isLight ? '#2563eb' : '#60a5fa'}
                     strokeWidth={2}
                     dot={{ r: 3 }}
                     isAnimationActive={false}

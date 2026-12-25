@@ -274,7 +274,7 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-modal-in flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#12151a] shadow-2xl shadow-black/70">
+      <div className="surface-modal animate-modal-in flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/12 shadow-2xl shadow-black/70">
         <div className="flex items-center gap-3 border-b border-white/[0.08] px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-emerald-300" />
           <input
@@ -365,7 +365,7 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
           )}
         </ul>
 
-        <div className="flex items-center justify-between border-t border-white/[0.06] bg-[#0e1014] px-4 py-2 text-[11px] text-zinc-500">
+        <div className="surface-modal-footer flex items-center justify-between border-t border-white/[0.06] px-4 py-2 text-[11px] text-zinc-500">
           <span>↑↓ Navigate · Enter Open · Esc Close</span>
           <span>Zero-knowledge · {index.length} records indexed locally</span>
         </div>

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { KeyRound, LockOpen, LogOut } from 'lucide-react';
 import { PasswordInput } from '../components/PasswordInput';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 import { useVault } from '../context/VaultContext';
 
@@ -49,7 +50,10 @@ export function VaultUnlockPage() {
   }
 
   return (
-    <div className="bg-app-backdrop flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+    <div className="bg-app-backdrop relative flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
       <div className="animate-modal-in w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400/20 to-amber-600/10 text-amber-300 ring-1 ring-amber-400/30">

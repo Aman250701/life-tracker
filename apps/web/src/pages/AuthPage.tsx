@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { signupPasswordSchema, usernameSchema } from '@life-tracker/contracts';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const { login, signup } = useAuth();
@@ -63,7 +64,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   return (
-    <div className="bg-app-backdrop flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+    <div className="bg-app-backdrop relative flex min-h-screen items-center justify-center px-5 py-12 text-zinc-100">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
       <div className="animate-modal-in w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400/20 to-emerald-600/10 text-emerald-300 ring-1 ring-emerald-400/30">

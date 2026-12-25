@@ -428,7 +428,7 @@ export function RetrospectivesPage() {
         </div>
 
         {/* Auto-computed Client-Side Stats Roll-up */}
-        <section className="rounded-xl border border-white/[0.07] bg-[#0b0c0e]/75 p-4">
+        <section className="surface-inset rounded-xl border border-white/[0.07] p-4">
           <p className="mb-3 text-[10px] font-semibold tracking-[0.14em] text-zinc-400 uppercase">
             Auto-Computed Client-Side Roll-Up ({activeKey})
           </p>
@@ -489,7 +489,7 @@ export function RetrospectivesPage() {
           {viewTab !== 'write' && (
             <div className="space-y-1">
               <span className="block text-xs text-zinc-400">Safe Preview</span>
-              <div className="min-h-[196px] rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 p-4">
+              <div className="surface-inset min-h-[196px] rounded-xl border border-white/[0.08] p-4">
                 <MarkdownPreview
                   content={summaryMarkdown}
                   emptyText="Nothing written yet. Switch to Write mode to start capturing this reflection."

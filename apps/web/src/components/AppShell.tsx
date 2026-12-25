@@ -29,6 +29,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { useVault } from '../context/VaultContext';
 import { GlobalSearchModal } from './GlobalSearchModal';
+import { ThemeToggle } from './ThemeToggle';
 
 function formatCountdown(totalSeconds: number | null): string {
   if (totalSeconds === null) return '';
@@ -91,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="bg-app-backdrop flex min-h-screen text-zinc-100">
       {/* Desktop sticky sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/[0.07] bg-[#0e1014]/95 backdrop-blur-md transition-[width] duration-200 md:flex ${
+        className={`surface-sidebar sticky top-0 hidden h-screen shrink-0 flex-col border-r border-white/[0.07] backdrop-blur-md transition-[width] duration-200 md:flex ${
           collapsed ? 'w-[68px]' : 'w-[244px]'
         }`}
       >
@@ -165,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0b0c0e]/85 px-4 backdrop-blur-md md:px-6">
+        <header className="surface-header sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-white/[0.07] px-4 backdrop-blur-md md:px-6">
           <div className="flex items-center gap-2.5">
             <NavLink
               to="/life-grid"
@@ -194,6 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Ctrl K
               </kbd>
             </button>
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => void syncNow()}
@@ -235,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       {/* Mobile bottom tab bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-white/[0.08] bg-[#0e1014]/95 px-2 py-2 backdrop-blur-md md:hidden">
+      <nav className="surface-sidebar fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-white/[0.08] px-2 py-2 backdrop-blur-md md:hidden">
         {[
           { to: '/', label: 'Today', icon: Home, end: true },
           { to: '/life-grid', label: 'Grid', icon: Grid3x3, end: false },
@@ -277,7 +279,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <div className="w-full rounded-t-2xl border-t border-white/10 bg-[#12151a] p-5 pb-8">
+          <div className="surface-modal w-full rounded-t-2xl border-t border-white/10 p-5 pb-8">
             <div className="mb-4 flex items-center justify-between">
               <span className="text-sm font-semibold text-zinc-100">More pages</span>
               <button

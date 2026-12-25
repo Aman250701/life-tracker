@@ -24,12 +24,25 @@ import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
 import { ModalDialog } from '../components/ModalDialog';
 import { COLOR_PALETTE, resolvePalette } from '../components/color-palette';
 import { useData, type DecryptedFinanceTransaction } from '../context/DataContext';
+import { useTheme } from '../context/ThemeContext';
 import { useVault } from '../context/VaultContext';
 
 type Tab = 'overview' | 'transactions' | 'accounts' | 'budgets' | 'net-worth';
 
 export function FinancePage() {
   const { profile } = useVault();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+  const chartGridStroke = isLight ? '#e2e8f0' : '#27272a';
+  const chartAxisStroke = isLight ? '#64748b' : '#71717a';
+  const chartTooltipStyle = {
+    backgroundColor: isLight ? '#ffffff' : '#14171c',
+    border: isLight ? '1px solid rgba(15,23,42,0.12)' : '1px solid rgba(255,255,255,0.12)',
+    borderRadius: '10px',
+    fontSize: '12px',
+    color: isLight ? '#18181b' : '#f4f4f5',
+  };
+  const chartLegendColor = isLight ? '#52525b' : '#a1a1aa';
   const {
     financeAccounts,
     financeCategories,
@@ -446,21 +459,13 @@ export function FinancePage() {
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={monthlyChart}>
-                      <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-                      <XAxis dataKey="month" stroke="#71717a" fontSize={11} />
-                      <YAxis stroke="#71717a" fontSize={11} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#14171c',
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          borderRadius: '10px',
-                          fontSize: '12px',
-                          color: '#f4f4f5',
-                        }}
-                      />
-                      <Legend wrapperStyle={{ fontSize: '11px', color: '#a1a1aa' }} />
-                      <Bar dataKey="income" name="Income" fill="#34d399" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                      <Bar dataKey="expense" name="Expenses" fill="#fb7185" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <CartesianGrid stroke={chartGridStroke} strokeDasharray="3 3" />
+                      <XAxis dataKey="month" stroke={chartAxisStroke} fontSize={11} />
+                      <YAxis stroke={chartAxisStroke} fontSize={11} />
+                      <Tooltip contentStyle={chartTooltipStyle} />
+                      <Legend wrapperStyle={{ fontSize: '11px', color: chartLegendColor }} />
+                      <Bar dataKey="income" name="Income" fill={isLight ? '#059669' : '#34d399'} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="expense" name="Expenses" fill={isLight ? '#e11d48' : '#fb7185'} radius={[4, 4, 0, 0]} isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -494,19 +499,11 @@ export function FinancePage() {
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={netWorthChart}>
-                      <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-                      <XAxis dataKey="month" stroke="#71717a" fontSize={11} />
-                      <YAxis stroke="#71717a" fontSize={11} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#14171c',
-                          border: '1px solid rgba(255,255,255,0.12)',
-                          borderRadius: '10px',
-                          fontSize: '12px',
-                          color: '#f4f4f5',
-                        }}
-                      />
-                      <Line type="monotone" dataKey="netWorth" name="Net Worth" stroke="#60a5fa" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
+                      <CartesianGrid stroke={chartGridStroke} strokeDasharray="3 3" />
+                      <XAxis dataKey="month" stroke={chartAxisStroke} fontSize={11} />
+                      <YAxis stroke={chartAxisStroke} fontSize={11} />
+                      <Tooltip contentStyle={chartTooltipStyle} />
+                      <Line type="monotone" dataKey="netWorth" name="Net Worth" stroke={isLight ? '#2563eb' : '#60a5fa'} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -606,7 +603,7 @@ export function FinancePage() {
               {financeAccounts.map((a) => {
                 const p = resolvePalette(a.payload.color);
                 return (
-                  <li key={a.id} className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 px-3.5 py-2.5 text-sm">
+                  <li key={a.id} className="surface-inset flex items-center justify-between rounded-xl border border-white/[0.08] px-3.5 py-2.5 text-sm">
                     <span className="flex items-center gap-2 text-zinc-100">
                       <span className={`h-2.5 w-2.5 rounded-full ${p.dotClass}`} />
                       {a.payload.name} <span className="text-xs text-zinc-500">({a.payload.type})</span>
@@ -640,7 +637,7 @@ export function FinancePage() {
             {catError && <p role="alert" className="text-xs text-rose-300">{catError}</p>}
             <div className="flex flex-wrap gap-2">
               {financeCategories.map((c) => (
-                <span key={c.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0b0c0e]/75 py-1 pl-3 pr-1.5 text-xs text-zinc-200">
+                <span key={c.id} className="surface-inset inline-flex items-center gap-1.5 rounded-full border border-white/10 py-1 pl-3 pr-1.5 text-xs text-zinc-200">
                   <span>{c.payload.name}</span>
                   <span className="text-zinc-500">({c.payload.kind})</span>
                   <ConfirmDeleteButton
@@ -703,7 +700,7 @@ export function FinancePage() {
                   return (
                     <li
                       key={b.id}
-                      className="space-y-2 rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 px-4 py-3 text-sm"
+                      className="surface-inset space-y-2 rounded-xl border border-white/[0.08] px-4 py-3 text-sm"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -776,7 +773,7 @@ export function FinancePage() {
               [...sortedNetWorth].reverse().map((s) => {
                 const delta = netWorthDeltaById.get(s.id);
                 return (
-                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 px-4 py-2.5 text-sm">
+                  <li key={s.id} className="surface-inset flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] px-4 py-2.5 text-sm">
                     <span className="font-mono text-xs text-zinc-300">{s.periodKey}</span>
                     <span className="font-mono text-xs tabular-nums text-zinc-400">
                       Assets {formatMinor(s.payload.totalAssetsMinor, s.payload.currency)} · Debt {formatMinor(s.payload.totalLiabilitiesMinor, s.payload.currency)}

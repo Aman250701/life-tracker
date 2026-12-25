@@ -350,7 +350,7 @@ export function BackupExportPanel() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Encrypted Export */}
-        <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#0b0c0e]/70 p-4">
+        <div className="surface-inset space-y-3 rounded-xl border border-white/[0.07] p-4">
           <h3 className="text-xs font-semibold text-zinc-200">1. Encrypted Archive Backup</h3>
           <p className="text-[11px] text-zinc-400">
             Encrypts all unlocked domains with a portable passphrase (12+ chars) into{' '}
@@ -374,7 +374,7 @@ export function BackupExportPanel() {
         </div>
 
         {/* Encrypted Restore */}
-        <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#0b0c0e]/70 p-4">
+        <div className="surface-inset space-y-3 rounded-xl border border-white/[0.07] p-4">
           <h3 className="text-xs font-semibold text-zinc-200">2. Restore Encrypted Backup</h3>
           <label className="btn-secondary w-full cursor-pointer justify-center text-xs">
             <Upload className="h-3.5 w-3.5" />

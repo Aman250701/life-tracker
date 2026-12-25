@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { VaultProvider, useVault } from './context/VaultContext';
 import { AuthPage } from './pages/AuthPage';
 import { TodayPage } from './pages/TodayPage';
@@ -117,14 +118,16 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <VaultProvider>
-          <DataProvider>
-            <AppRoutes />
-          </DataProvider>
-        </VaultProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <VaultProvider>
+            <DataProvider>
+              <AppRoutes />
+            </DataProvider>
+          </VaultProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

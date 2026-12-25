@@ -7,6 +7,7 @@ import worldAtlas from 'world-atlas/countries-110m.json';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { DecryptedTrip, DecryptedTripStop } from '../context/DataContext';
 import { ALPHA2_TO_ISO_NUMERIC } from './travel-geo';
+import { useTheme } from '../context/ThemeContext';
 
 interface WorldTravelMapProps {
   trips: DecryptedTrip[];
@@ -41,6 +42,8 @@ export function WorldTravelMap({
   onSelectStop,
   onPickCoords,
 }: WorldTravelMapProps) {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -206,8 +209,8 @@ export function WorldTravelMap({
   const pinRadius = Math.max(2.2, 5.2 / Math.sqrt(zoom));
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0a0d12]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0e1116]/90 px-4 py-2 text-xs">
+    <div className="surface-map relative overflow-hidden rounded-2xl border border-white/[0.08]">
+      <div className="surface-map-chrome flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2 text-xs">
         <div className="flex items-center gap-2 text-zinc-400">
           <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400" />
           <span className="truncate">
@@ -283,8 +286,24 @@ export function WorldTravelMap({
               <path
                 key={`${country.id}-${country.name}`}
                 d={country.d}
-                fill={visited ? 'rgba(16, 185, 129, 0.28)' : '#171c24'}
-                stroke={visited ? 'rgba(52, 211, 153, 0.55)' : 'rgba(255, 255, 255, 0.08)'}
+                fill={
+                  visited
+                    ? isLight
+                      ? 'rgba(16, 185, 129, 0.26)'
+                      : 'rgba(16, 185, 129, 0.28)'
+                    : isLight
+                      ? '#d5dde7'
+                      : '#171c24'
+                }
+                stroke={
+                  visited
+                    ? isLight
+                      ? 'rgba(4, 120, 87, 0.55)'
+                      : 'rgba(52, 211, 153, 0.55)'
+                    : isLight
+                      ? 'rgba(100, 116, 139, 0.36)'
+                      : 'rgba(255, 255, 255, 0.08)'
+                }
                 strokeWidth={0.6 / Math.sqrt(zoom)}
                 onMouseEnter={() =>
                   setHoverLabel(
@@ -338,7 +357,7 @@ export function WorldTravelMap({
                 r={pinRadius}
                 fill={color}
                 fillOpacity={highlighted ? 0.95 : 0.35}
-                stroke="#0a0d12"
+                stroke={isLight ? '#ffffff' : '#0a0d12'}
                 strokeWidth={1.2 / Math.sqrt(zoom)}
               />
             </g>
@@ -346,7 +365,7 @@ export function WorldTravelMap({
         </g>
       </svg>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0e1116]/90 px-4 py-2 text-[11px] text-zinc-500">
+      <div className="surface-map-chrome flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-2 text-[11px] text-zinc-500">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/35 ring-1 ring-emerald-400/50" />

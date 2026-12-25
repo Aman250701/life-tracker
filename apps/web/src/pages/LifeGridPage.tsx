@@ -182,11 +182,11 @@ const GridRowView = memo(function GridRowView({
               aria-label={`Week ${cell.weekInRow}, ${cell.startDate} to ${cell.endDate}`}
               className={`relative border outline-none hover:z-10 hover:outline hover:outline-1 hover:outline-zinc-200/90 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${cellSize} ${tone} ${
                 cell.state === 'current'
-                  ? 'ring-2 ring-emerald-300 ring-offset-1 ring-offset-[#0b0c0e]'
+                  ? 'ring-2 ring-emerald-300 ring-offset-1 ring-offset-canvas'
                   : ''
               } ${
                 isSelected
-                  ? 'z-10 ring-2 ring-zinc-100 ring-offset-1 ring-offset-[#0b0c0e]'
+                  ? 'z-10 ring-2 ring-zinc-100 ring-offset-1 ring-offset-canvas'
                   : ''
               }`}
             >
@@ -761,7 +761,7 @@ export function LifeGridPage() {
             className="animate-fade-in fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] lg:hidden"
             onClick={() => setSelectedCell(null)}
           />
-          <aside className="animate-drawer-in fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-white/10 bg-[#0e1014]/98 shadow-2xl shadow-black/60 backdrop-blur-md">
+          <aside className="surface-drawer animate-drawer-in fixed inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col border-l border-white/10 shadow-2xl shadow-black/60 backdrop-blur-md">
           <div className="flex items-start justify-between border-b border-white/[0.07] p-5">
             <div>
               <p className="font-mono text-xs text-emerald-300">

@@ -48,7 +48,7 @@ export function ModalDialog({
       }}
     >
       <div
-        className={`animate-modal-in flex max-h-[90vh] w-full ${maxWidthClass} flex-col rounded-2xl border border-white/10 bg-[#12151a] shadow-2xl shadow-black/60`}
+        className={`surface-modal animate-modal-in flex max-h-[90vh] w-full ${maxWidthClass} flex-col rounded-2xl border border-white/10 shadow-2xl shadow-black/60`}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/[0.07] px-6 py-4">
           <div className="space-y-0.5">

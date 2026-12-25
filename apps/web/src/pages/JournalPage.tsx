@@ -638,7 +638,7 @@ export function JournalPage() {
                   className={`flex flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-[11px] transition ${
                     moodScore === opt.score
                       ? opt.activeClass
-                      : 'border-white/[0.08] bg-[#0b0c0e]/70 text-zinc-400 hover:border-white/20 hover:text-zinc-200'
+                      : 'surface-inset border-white/[0.08] text-zinc-400 hover:border-white/20 hover:text-zinc-200'
                   }`}
                 >
                   <span className="font-mono text-xs font-semibold leading-none">{opt.score}</span>
@@ -660,7 +660,7 @@ export function JournalPage() {
                   className={`flex flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-[11px] transition ${
                     energyScore === opt.score
                       ? opt.activeClass
-                      : 'border-white/[0.08] bg-[#0b0c0e]/70 text-zinc-400 hover:border-white/20 hover:text-zinc-200'
+                      : 'surface-inset border-white/[0.08] text-zinc-400 hover:border-white/20 hover:text-zinc-200'
                   }`}
                 >
                   <span className="font-mono text-xs font-semibold leading-none">{opt.score}</span>
@@ -718,7 +718,7 @@ export function JournalPage() {
           {viewTab !== 'write' && (
             <div className="space-y-1.5">
               <span className="block text-xs text-zinc-400">Safe Preview</span>
-              <div className="min-h-[268px] rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 p-4">
+              <div className="surface-inset min-h-[268px] rounded-xl border border-white/[0.08] p-4">
                 <MarkdownPreview content={bodyMarkdown} />
               </div>
             </div>

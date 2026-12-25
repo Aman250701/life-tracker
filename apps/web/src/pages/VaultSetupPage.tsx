@@ -11,6 +11,7 @@ import {
 import { estimatePassphraseStrength, generateRecoveryKey } from '@life-tracker/crypto';
 import { CurrencySelect } from '../components/CurrencySelect';
 import { PasswordInput } from '../components/PasswordInput';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 import { useVault } from '../context/VaultContext';
 
@@ -158,14 +159,17 @@ export function VaultSetupPage() {
                 : 'Your offline backup if you ever forget your Vault Passphrase.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          </div>
         </div>
 
         {step === 1 ? (
@@ -338,7 +342,7 @@ export function VaultSetupPage() {
             <div className="space-y-2">
               <div
                 aria-label="Recovery key"
-                className="flex flex-wrap gap-x-2 gap-y-1.5 rounded-xl border border-white/10 bg-[#0b0c0e] p-4 font-mono text-sm tracking-wide text-emerald-300 select-all"
+                className="surface-inset-solid flex flex-wrap gap-x-2 gap-y-1.5 rounded-xl border border-white/10 p-4 font-mono text-sm tracking-wide text-emerald-300 select-all"
               >
                 {recoveryKey.split('-').map((group, idx, arr) => (
                   <span key={`${group}-${idx}`} className="whitespace-nowrap">

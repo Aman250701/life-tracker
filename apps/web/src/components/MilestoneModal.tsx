@@ -253,7 +253,7 @@ export function MilestoneModal({
                 onClick={() => setColor(option.hex)}
                 className={`h-7 w-7 rounded-full ${option.swatchClass} transition ${
                   color.toLowerCase() === option.hex
-                    ? 'ring-2 ring-zinc-100 ring-offset-2 ring-offset-[#12151a]'
+                    ? 'ring-2 ring-zinc-100 ring-offset-2 ring-offset-modal'
                     : 'opacity-65 hover:opacity-100'
                 }`}
               />

@@ -556,7 +556,7 @@ export function LibraryPage() {
                         key={item.id}
                         type="button"
                         onClick={() => openEdit(item)}
-                        className="w-full rounded-lg border border-white/[0.07] bg-[#0b0c0e]/75 p-2.5 text-left transition hover:border-emerald-400/40"
+                        className="surface-inset w-full rounded-lg border border-white/[0.07] p-2.5 text-left transition hover:border-emerald-400/40"
                       >
                         <p className="text-[10px] font-medium text-emerald-300">{km.label}</p>
                         <p className="mt-0.5 text-xs font-medium text-zinc-100">{item.payload.title}</p>
@@ -799,7 +799,7 @@ export function LibraryPage() {
               {editingSessions.length > 0 && (
                 <ul className="space-y-1.5">
                   {editingSessions.map((s) => (
-                    <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0b0c0e]/70 px-3 py-2 text-xs">
+                    <li key={s.id} className="surface-inset flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] px-3 py-2 text-xs">
                       <div className="min-w-0">
                         <span className="font-mono text-emerald-300">{s.periodKey}</span>
                         {s.payload.durationMinutes ? <span className="ml-2 text-zinc-400">{s.payload.durationMinutes} min</span> : null}

@@ -647,7 +647,7 @@ export function TravelPage() {
                       return (
                         <li
                           key={stop.id}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0b0c0e]/75 px-3.5 py-3"
+                          className="surface-inset flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] px-3.5 py-3"
                         >
                           <div className="flex min-w-0 items-start gap-3">
                             <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 font-mono text-[11px] font-semibold text-emerald-300">
@@ -802,7 +802,7 @@ export function TravelPage() {
                     onClick={() => setTripColor(option.hex)}
                     className={`h-7 w-7 rounded-full ${option.swatchClass} transition ${
                       tripColor.toLowerCase() === option.hex
-                        ? 'ring-2 ring-zinc-100 ring-offset-2 ring-offset-[#12151a]'
+                        ? 'ring-2 ring-zinc-100 ring-offset-2 ring-offset-modal'
                         : 'opacity-65 hover:opacity-100'
                     }`}
                   />
@@ -859,7 +859,7 @@ export function TravelPage() {
           maxWidthClass="max-w-lg"
           onClose={() => setStopModalOpen(false)}
         >
-          <div className="mb-4 space-y-2 rounded-xl border border-white/[0.08] bg-[#0b0c0e]/70 p-3">
+          <div className="surface-inset mb-4 space-y-2 rounded-xl border border-white/[0.08] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-zinc-400">
                 Offline city preset

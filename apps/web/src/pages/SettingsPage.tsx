@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import { Check, Copy, KeyRound, LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react';
 import {
   getTodayIsoDate,
   parseIsoDate,
@@ -11,10 +11,13 @@ import { BackupExportPanel } from '../components/BackupExportPanel';
 import { CurrencySelect } from '../components/CurrencySelect';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useVault } from '../context/VaultContext';
+import type { ThemePreference } from '../lib/theme';
 
 export function SettingsPage() {
   const { me, logout, logoutAll } = useAuth();
+  const { preference, setPreference } = useTheme();
   const {
     profile,
     keyVersion,
@@ -145,6 +148,42 @@ export function SettingsPage() {
           Sign out
         </button>
       </header>
+
+      <section className="card-surface flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <h2 className="text-xs font-semibold tracking-[0.12em] text-zinc-200 uppercase">
+            Appearance
+          </h2>
+          <p className="mt-1 text-xs text-zinc-400">
+            Stored locally on this device so login and unlock screens match immediately.
+          </p>
+        </div>
+        <div className="segmented-track" role="radiogroup" aria-label="Theme preference">
+          {(
+            [
+              { id: 'dark', label: 'Dark', icon: Moon },
+              { id: 'light', label: 'Light', icon: Sun },
+              { id: 'system', label: 'System', icon: Monitor },
+            ] as Array<{ id: ThemePreference; label: string; icon: typeof Moon }>
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={preference === id}
+              onClick={() => setPreference(id)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition ${
+                preference === id
+                  ? 'bg-emerald-500/20 font-medium text-emerald-200'
+                  : 'text-zinc-400 hover:text-zinc-100'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <form
@@ -295,7 +334,7 @@ export function SettingsPage() {
               <p className="text-xs font-medium text-amber-200">
                 Save this new Recovery Key offline now:
               </p>
-              <div className="flex flex-wrap gap-x-1.5 gap-y-1 rounded-lg border border-amber-400/20 bg-[#0b0c0e]/80 p-3 font-mono text-xs text-emerald-300 select-all">
+              <div className="surface-inset flex flex-wrap gap-x-1.5 gap-y-1 rounded-lg border border-amber-400/20 p-3 font-mono text-xs text-emerald-300 select-all">
                 {rotatedRk.split('-').map((group, idx, arr) => (
                   <span key={`${group}-${idx}`} className="whitespace-nowrap">
                     {group}

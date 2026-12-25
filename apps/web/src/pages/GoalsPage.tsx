@@ -567,7 +567,7 @@ export function GoalsPage() {
                         ? preset === 100
                           ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
                           : 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
-                        : 'border-white/10 bg-[#0b0c0e]/70 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                        : 'surface-inset border-white/10 text-zinc-400 hover:border-white/25 hover:text-zinc-200'
                     }`}
                   >
                     {preset}%
