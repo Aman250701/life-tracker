@@ -122,10 +122,16 @@ export function JournalPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingNavKey, setPendingNavKey] = useState<string | null>(null);
 
-  // Sync editor fields when switching week or loading updated entry
+  // Sync editor fields when switching week or loading updated entry.
+  // Only clear save/error feedback when the active week actually changes,
+  // so saving an entry keeps its confirmation banner visible.
+  const prevWeekRef = useRef<string | null>(null);
   useEffect(() => {
-    setFeedback(null);
-    setError(null);
+    if (prevWeekRef.current !== activeKey) {
+      prevWeekRef.current = activeKey;
+      setFeedback(null);
+      setError(null);
+    }
     if (existingEntry) {
       setTitle(existingEntry.payload.title);
       setBodyMarkdown(existingEntry.payload.bodyMarkdown);

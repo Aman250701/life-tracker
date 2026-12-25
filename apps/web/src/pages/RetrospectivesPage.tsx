@@ -144,9 +144,14 @@ export function RetrospectivesPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const prevPeriodRef = useRef<string | null>(null);
   useEffect(() => {
-    setFeedback(null);
-    setError(null);
+    const periodId = `${periodType}:${activeKey}`;
+    if (prevPeriodRef.current !== periodId) {
+      prevPeriodRef.current = periodId;
+      setFeedback(null);
+      setError(null);
+    }
     if (existing) {
       setTitle(existing.payload.title);
       setSummaryMarkdown(existing.payload.summaryMarkdown);
@@ -255,6 +260,16 @@ export function RetrospectivesPage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [saving]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -475,7 +490,10 @@ export function RetrospectivesPage() {
             <div className="space-y-1">
               <span className="block text-xs text-zinc-400">Safe Preview</span>
               <div className="min-h-[196px] rounded-xl border border-white/[0.08] bg-[#0b0c0e]/75 p-4">
-                <MarkdownPreview content={summaryMarkdown} />
+                <MarkdownPreview
+                  content={summaryMarkdown}
+                  emptyText="Nothing written yet. Switch to Write mode to start capturing this reflection."
+                />
               </div>
             </div>
           )}

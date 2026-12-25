@@ -783,7 +783,7 @@ export function LibraryPage() {
           </form>
 
           {editing && (
-            <div className="mt-5 space-y-3 border-t border-white/[0.07] pt-4">
+            <div className="mt-5 space-y-3 border-t border-white/[0.07] pt-4 pb-2">
               <h3 className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-zinc-300 uppercase">
                 <Clock className="h-3.5 w-3.5 text-emerald-300" />
                 Sessions ({editingSessions.length})

@@ -5,13 +5,15 @@ import rehypeSanitize from 'rehype-sanitize';
  * Renders untrusted/user-authored Markdown safely using `react-markdown` and
  * `rehype-sanitize` (raw HTML stripped, zero `dangerouslySetInnerHTML`).
  */
-export function MarkdownPreview({ content }: { content: string }) {
+export function MarkdownPreview({
+  content,
+  emptyText = 'Nothing written yet. Switch to Write mode to start capturing this week.',
+}: {
+  content: string;
+  emptyText?: string;
+}) {
   if (content.trim().length === 0) {
-    return (
-      <p className="text-sm italic text-zinc-500">
-        Nothing written yet. Switch to Write mode to start capturing this week.
-      </p>
-    );
+    return <p className="text-sm italic text-zinc-500">{emptyText}</p>;
   }
 
   return (

@@ -1,22 +1,22 @@
 const COMMON_CURRENCIES = [
-  { code: 'INR', label: 'INR — Indian Rupee (₹)' },
-  { code: 'USD', label: 'USD — US Dollar ($)' },
-  { code: 'EUR', label: 'EUR — Euro (€)' },
-  { code: 'GBP', label: 'GBP — British Pound (£)' },
-  { code: 'SGD', label: 'SGD — Singapore Dollar' },
-  { code: 'AED', label: 'AED — UAE Dirham' },
-  { code: 'AUD', label: 'AUD — Australian Dollar' },
-  { code: 'CAD', label: 'CAD — Canadian Dollar' },
-  { code: 'JPY', label: 'JPY — Japanese Yen (¥)' },
-  { code: 'CHF', label: 'CHF — Swiss Franc' },
-  { code: 'CNY', label: 'CNY — Chinese Yuan' },
-  { code: 'NZD', label: 'NZD — New Zealand Dollar' },
-  { code: 'HKD', label: 'HKD — Hong Kong Dollar' },
-  { code: 'SEK', label: 'SEK — Swedish Krona' },
-  { code: 'NOK', label: 'NOK — Norwegian Krone' },
-  { code: 'ZAR', label: 'ZAR — South African Rand' },
-  { code: 'BRL', label: 'BRL — Brazilian Real' },
-  { code: 'MXN', label: 'MXN — Mexican Peso' },
+  { code: 'INR', label: 'INR · Rupee (₹)' },
+  { code: 'USD', label: 'USD · Dollar ($)' },
+  { code: 'EUR', label: 'EUR · Euro (€)' },
+  { code: 'GBP', label: 'GBP · Pound (£)' },
+  { code: 'SGD', label: 'SGD · SG Dollar' },
+  { code: 'AED', label: 'AED · Dirham' },
+  { code: 'AUD', label: 'AUD · AU Dollar' },
+  { code: 'CAD', label: 'CAD · CA Dollar' },
+  { code: 'JPY', label: 'JPY · Yen (¥)' },
+  { code: 'CHF', label: 'CHF · Franc' },
+  { code: 'CNY', label: 'CNY · Yuan' },
+  { code: 'NZD', label: 'NZD · NZ Dollar' },
+  { code: 'HKD', label: 'HKD · HK Dollar' },
+  { code: 'SEK', label: 'SEK · Krona' },
+  { code: 'NOK', label: 'NOK · Krone' },
+  { code: 'ZAR', label: 'ZAR · Rand' },
+  { code: 'BRL', label: 'BRL · Real' },
+  { code: 'MXN', label: 'MXN · Peso' },
 ] as const;
 
 interface CurrencySelectProps {
@@ -41,10 +41,10 @@ export function CurrencySelect({
       aria-label={ariaLabel}
       value={normalized}
       onChange={(e) => onChange(e.target.value)}
-      className="input-base font-mono"
+      className="input-base"
     >
       {!hasCurrent && /^[A-Z]{3}$/.test(normalized) && (
-        <option value={normalized}>{normalized} — Custom</option>
+        <option value={normalized}>{normalized} · Custom</option>
       )}
       {COMMON_CURRENCIES.map((c) => (
         <option key={c.code} value={c.code}>

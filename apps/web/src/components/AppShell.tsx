@@ -69,6 +69,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const currentIsoWeek = getIsoWeekKey(getTodayIsoDate());
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -92,7 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400/25 to-emerald-600/10 text-emerald-300 ring-1 ring-emerald-400/35">
                 <Activity className="h-4 w-4" />
               </div>
-              <span className="text-sm font-semibold tracking-tight text-zinc-50">
+              <span className="overflow-hidden whitespace-nowrap text-sm font-semibold tracking-tight text-zinc-50">
                 Life Tracker
               </span>
             </NavLink>
@@ -122,7 +131,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             {CORE_LINKS.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} className={navLinkClass} title={label}>
                 <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{label}</span>}
+                {!collapsed && (
+                  <span className="overflow-hidden whitespace-nowrap">{label}</span>
+                )}
               </NavLink>
             ))}
           </div>
@@ -130,7 +141,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="space-y-0.5 border-t border-white/[0.07] pt-3">
             <NavLink to="/settings" className={navLinkClass} title="Settings & Vault">
               <Settings className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Settings & Vault</span>}
+              {!collapsed && (
+                <span className="overflow-hidden whitespace-nowrap">Settings &amp; Vault</span>
+              )}
             </NavLink>
           </div>
         </nav>
@@ -143,7 +156,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="btn-secondary w-full text-xs"
           >
             <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/80" />
-            {!collapsed && <span>Lock Vault</span>}
+            {!collapsed && (
+              <span className="overflow-hidden whitespace-nowrap">Lock Vault</span>
+            )}
           </button>
         </div>
       </aside>

@@ -43,6 +43,11 @@
     color-scheme: dark;
   }
 
+  select option {
+    background-color: #12151a;
+    color: #f4f4f5;
+  }
+
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="month"]::-webkit-calendar-picker-indicator {
     cursor: pointer;

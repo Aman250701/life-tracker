@@ -284,6 +284,19 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
             placeholder="Search all decrypted records in RAM…"
             className="w-full bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
           />
+          {query.length > 0 && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery('');
+                inputRef.current?.focus();
+              }}
+              className="shrink-0 rounded-md p-1 text-zinc-500 transition hover:bg-white/[0.08] hover:text-zinc-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
           <span className="hidden shrink-0 font-mono text-[10px] text-zinc-500 sm:inline">
             {elapsedMs} ms
           </span>

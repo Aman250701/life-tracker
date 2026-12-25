@@ -353,7 +353,8 @@ export function BackupExportPanel() {
         <div className="space-y-3 rounded-xl border border-white/[0.07] bg-[#0b0c0e]/70 p-4">
           <h3 className="text-xs font-semibold text-zinc-200">1. Encrypted Archive Backup</h3>
           <p className="text-[11px] text-zinc-400">
-            Encrypts all unlocked domains with a portable passphrase (12+ chars) into `.ltbak.json`.
+            Encrypts all unlocked domains with a portable passphrase (12+ chars) into{' '}
+            <code className="font-mono text-zinc-200">.ltbak.json</code>.
           </p>
           <PasswordInput
             aria-label="Backup passphrase"
