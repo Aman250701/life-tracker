@@ -47,10 +47,7 @@ const CORE_LINKS = [
   { to: '/finance', label: 'Finance', icon: Wallet, end: false },
   { to: '/travel', label: 'Travel', icon: Compass, end: false },
   { to: '/library', label: 'Library', icon: BookMarked, end: false },
-] as const;
-
-const PLANNED_ITEMS = [
-  { label: 'Retrospectives', badge: 'M9', icon: Sparkles },
+  { to: '/retrospectives', label: 'Retrospectives', icon: Sparkles, end: false },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -127,31 +124,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Icon className="h-4 w-4 shrink-0" />
                 {!collapsed && <span>{label}</span>}
               </NavLink>
-            ))}
-          </div>
-
-          <div className="space-y-0.5">
-            {!collapsed && (
-              <p className="px-3 pb-1.5 text-[10px] font-semibold tracking-[0.16em] text-zinc-500 uppercase">
-                Upcoming
-              </p>
-            )}
-            {PLANNED_ITEMS.map(({ label, badge, icon: Icon }) => (
-              <div
-                key={label}
-                title={`${label} (planned in ${badge})`}
-                className="flex cursor-default items-center justify-between rounded-lg px-3 py-1.5 text-[13px] text-zinc-600 select-none"
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span>{label}</span>}
-                </span>
-                {!collapsed && (
-                  <span className="rounded bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
-                    {badge}
-                  </span>
-                )}
-              </div>
             ))}
           </div>
 
@@ -309,6 +281,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 { to: '/health', label: 'Health', icon: HeartPulse },
                 { to: '/travel', label: 'Travel', icon: Compass },
                 { to: '/library', label: 'Library', icon: BookMarked },
+                { to: '/retrospectives', label: 'Reviews', icon: Sparkles },
                 { to: '/settings', label: 'Settings & Vault', icon: Settings },
               ].map(({ to, label, icon: Icon }) => (
                 <NavLink

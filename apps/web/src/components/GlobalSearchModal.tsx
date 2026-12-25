@@ -7,6 +7,7 @@ import {
   HeartPulse,
   Layers,
   Search,
+  Sparkles,
   Target,
   Wallet,
   CheckSquare,
@@ -24,7 +25,8 @@ type DomainFilter =
   | 'health'
   | 'finance'
   | 'travel'
-  | 'library';
+  | 'library'
+  | 'retrospectives';
 
 interface SearchResultItem {
   id: string;
@@ -47,6 +49,7 @@ const DOMAIN_META: Record<
   finance: { label: 'Finance', icon: Wallet, chip: 'text-emerald-200' },
   travel: { label: 'Travel', icon: Compass, chip: 'text-cyan-300' },
   library: { label: 'Library', icon: BookMarked, chip: 'text-violet-300' },
+  retrospectives: { label: 'Retro', icon: Sparkles, chip: 'text-amber-200' },
 };
 
 export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
@@ -64,6 +67,7 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
     trips,
     tripStops,
     mediaItems,
+    retrospectives,
   } = useData();
 
   const [query, setQuery] = useState('');
@@ -192,6 +196,16 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
         haystack: `${m.payload.title} ${m.payload.creator ?? ''} ${m.payload.kind} ${m.payload.takeaways ?? ''} ${m.payload.quotes ?? ''} ${m.payload.notes ?? ''} ${(m.payload.tags ?? []).join(' ')}`.toLowerCase(),
       });
     }
+    for (const r of retrospectives) {
+      items.push({
+        id: `rt:${r.id}`,
+        domain: 'retrospectives',
+        title: r.payload.title || `${r.periodKey} Review`,
+        subtitle: `${r.periodType} Retrospective · ${r.periodKey}`,
+        route: '/retrospectives',
+        haystack: `${r.periodKey} ${r.periodType} ${r.payload.title} ${r.payload.summaryMarkdown} ${r.payload.wins.join(' ')} ${r.payload.lessons.join(' ')}`.toLowerCase(),
+      });
+    }
     return items;
   }, [
     eras,
@@ -205,6 +219,7 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
     trips,
     tripStops,
     mediaItems,
+    retrospectives,
   ]);
 
   const { results, elapsedMs } = useMemo(() => {
@@ -283,7 +298,7 @@ export function GlobalSearchModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex flex-wrap gap-1 border-b border-white/[0.06] px-4 py-2">
-          {(['all', 'journal', 'life', 'goals', 'habits', 'health', 'finance', 'travel', 'library'] as DomainFilter[]).map(
+          {(['all', 'journal', 'life', 'goals', 'habits', 'health', 'finance', 'travel', 'library', 'retrospectives'] as DomainFilter[]).map(
             (d) => (
               <button
                 key={d}

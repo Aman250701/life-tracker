@@ -12,6 +12,7 @@ import { JournalModule } from './journal/journal.module';
 import { LibraryModule } from './library/library.module';
 import { LifeGridModule } from './life-grid/life-grid.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RetrospectivesModule } from './retrospectives/retrospectives.module';
 import { SyncModule } from './sync/sync.module';
 import { TravelModule } from './travel/travel.module';
 import { VaultModule } from './vault/vault.module';
@@ -34,6 +35,7 @@ import { VaultModule } from './vault/vault.module';
     FinanceModule,
     TravelModule,
     LibraryModule,
+    RetrospectivesModule,
     SyncModule,
     HealthModule,
   ],

@@ -24,6 +24,7 @@ import {
   serializeMilestone,
 } from '../life-grid/life-grid.service';
 import { serializeTrip, serializeTripStop } from '../travel/travel.service';
+import { serializeRetrospective } from '../retrospectives/retrospectives.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const ALLOWED_SET = new Set<string>(SYNCABLE_ENTITIES);
@@ -67,6 +68,7 @@ export class SyncService {
       rawTripStops,
       rawMediaItems,
       rawMediaSessions,
+      rawRetrospectives,
     ] = await Promise.all([
       fetchTable('life_eras', () =>
         this.prisma.lifeEra.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
@@ -119,6 +121,9 @@ export class SyncService {
       fetchTable('media_sessions', () =>
         this.prisma.mediaSession.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
       ),
+      fetchTable('retrospectives', () =>
+        this.prisma.retrospective.findMany({ where: { userId, syncSeq: { gt: cursor } }, orderBy: { syncSeq: 'asc' }, take: limit + 1 }),
+      ),
     ]);
 
     let minTruncatedSeq: bigint | null = null;
@@ -151,6 +156,7 @@ export class SyncService {
     const tripStops = recordCutoff(rawTripStops);
     const mediaItems = recordCutoff(rawMediaItems);
     const mediaSessions = recordCutoff(rawMediaSessions);
+    const retrospectives = recordCutoff(rawRetrospectives);
 
     const cutoff = minTruncatedSeq;
     let maxReturned = cursor;
@@ -180,6 +186,7 @@ export class SyncService {
     if (entities.includes('trip_stops')) changes.trip_stops = clamp(tripStops).map(serializeTripStop);
     if (entities.includes('media_items')) changes.media_items = clamp(mediaItems).map(serializeMediaItem);
     if (entities.includes('media_sessions')) changes.media_sessions = clamp(mediaSessions).map(serializeMediaSession);
+    if (entities.includes('retrospectives')) changes.retrospectives = clamp(retrospectives).map(serializeRetrospective);
 
     return {
       changes,

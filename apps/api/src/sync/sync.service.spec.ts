@@ -81,6 +81,7 @@ describe('SyncService', () => {
       tripStop: { findMany: jest.fn().mockResolvedValueOnce([]) },
       mediaItem: { findMany: jest.fn().mockResolvedValueOnce([]) },
       mediaSession: { findMany: jest.fn().mockResolvedValueOnce([]) },
+      retrospective: { findMany: jest.fn().mockResolvedValueOnce([]) },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 
@@ -111,6 +112,7 @@ describe('SyncService', () => {
       tripStop: { findMany: jest.fn() },
       mediaItem: { findMany: jest.fn() },
       mediaSession: { findMany: jest.fn() },
+      retrospective: { findMany: jest.fn() },
     };
     const service = new SyncService(prisma as unknown as PrismaService);
 

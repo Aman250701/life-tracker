@@ -267,6 +267,7 @@ export const SYNCABLE_ENTITIES = [
   'trip_stops',
   'media_items',
   'media_sessions',
+  'retrospectives',
 ] as const;
 export type SyncableEntity = (typeof SYNCABLE_ENTITIES)[number];
 
@@ -755,6 +756,53 @@ export const mediaSessionRecordSchema = z.object({
 });
 export type MediaSessionRecord = z.infer<typeof mediaSessionRecordSchema>;
 
+// ---------------------------------------------------------------------------
+// Milestone M9: Monthly & Yearly Retrospectives
+// ---------------------------------------------------------------------------
+
+export const retrospectivePayloadSchema = z.object({
+  title: z.string().trim().max(160),
+  summaryMarkdown: z.string().max(100_000),
+  rating: z.number().int().min(1).max(5).nullable(),
+  wins: z.array(z.string().trim().min(1).max(300)).max(30),
+  challenges: z.array(z.string().trim().min(1).max(300)).max(30),
+  lessons: z.array(z.string().trim().min(1).max(300)).max(30),
+  gratitude: z.array(z.string().trim().min(1).max(300)).max(30),
+  topMemories: z.array(z.string().trim().min(1).max(300)).max(30),
+  intentions: z.array(z.string().trim().min(1).max(300)).max(30),
+  statsSnapshot: z
+    .object({
+      journalWeeks: z.number().int().min(0),
+      avgMood: z.number().nullable(),
+      habitsDone: z.number().int().min(0),
+      goalsCompleted: z.number().int().min(0),
+      goalsTotal: z.number().int().min(0),
+      incomeMinor: z.number().int(),
+      expenseMinor: z.number().int(),
+      netMinor: z.number().int(),
+      tripsCount: z.number().int().min(0),
+      countriesVisited: z.number().int().min(0),
+      mediaCompleted: z.number().int().min(0),
+    })
+    .optional(),
+});
+export type RetrospectivePayload = z.infer<typeof retrospectivePayloadSchema>;
+
+export const retrospectiveRecordSchema = z.object({
+  id: z.string().uuid(),
+  periodType: retrospectivePeriodTypeSchema,
+  periodKey: z.string().min(4).max(7),
+  occurredYear: z.number().int(),
+  encryptedPayload: ciphertextEnvelopeV1Schema,
+  keyVersion: z.number().int().positive(),
+  version: z.number().int().positive(),
+  syncSeq: z.string(),
+  deletedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type RetrospectiveRecord = z.infer<typeof retrospectiveRecordSchema>;
+
 export const syncResponseSchema = z.object({
   changes: z.object({
     life_eras: z.array(lifeEraRecordSchema).optional(),
@@ -774,6 +822,7 @@ export const syncResponseSchema = z.object({
     trip_stops: z.array(tripStopRecordSchema).optional(),
     media_items: z.array(mediaItemRecordSchema).optional(),
     media_sessions: z.array(mediaSessionRecordSchema).optional(),
+    retrospectives: z.array(retrospectiveRecordSchema).optional(),
   }),
   nextCursor: z.string(),
   hasMore: z.boolean(),

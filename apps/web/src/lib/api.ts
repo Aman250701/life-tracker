@@ -18,6 +18,7 @@ import {
   mediaSessionRecordSchema,
   meResponseSchema,
   refreshResponseSchema,
+  retrospectiveRecordSchema,
   syncResponseSchema,
   tripRecordSchema,
   tripStopRecordSchema,
@@ -44,6 +45,8 @@ import {
   type MediaItemRecord,
   type MediaSessionRecord,
   type MeResponse,
+  type RetrospectivePeriodType,
+  type RetrospectiveRecord,
   type SyncResponse,
   type TripRecord,
   type TripStopRecord,
@@ -712,4 +715,29 @@ export async function apiCreateMediaSession(mediaItemId: string, payload: { id: 
 }
 export async function apiDeleteMediaSession(id: string, expectedVersion: number): Promise<MediaSessionRecord> {
   return mediaSessionRecordSchema.parse(await requestJson(`/media-sessions/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, { method: 'DELETE' }));
+}
+
+// ---------------------------------------------------------------------------
+// Milestone M9: Monthly & Yearly Retrospectives
+// ---------------------------------------------------------------------------
+
+export async function apiUpsertRetrospective(
+  periodType: RetrospectivePeriodType,
+  periodKey: string,
+  payload: { id: string; keyVersion: number; expectedVersion?: number; encryptedPayload: CiphertextEnvelopeV1 },
+): Promise<RetrospectiveRecord> {
+  return retrospectiveRecordSchema.parse(
+    await requestJson(`/retrospectives/${periodType}/${encodeURIComponent(periodKey)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function apiDeleteRetrospective(id: string, expectedVersion: number): Promise<RetrospectiveRecord> {
+  return retrospectiveRecordSchema.parse(
+    await requestJson(`/retrospectives/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, {
+      method: 'DELETE',
+    }),
+  );
 }

@@ -25,6 +25,7 @@ import {
   lifeMilestonePayloadSchema,
   mediaItemPayloadSchema,
   mediaSessionPayloadSchema,
+  retrospectivePayloadSchema,
   tripPayloadSchema,
   tripStopPayloadSchema,
   type CiphertextEnvelopeV1,
@@ -61,6 +62,9 @@ import {
   type MediaItemRecord,
   type MediaSessionPayload,
   type MediaSessionRecord,
+  type RetrospectivePayload,
+  type RetrospectivePeriodType,
+  type RetrospectiveRecord,
   type SyncableEntity,
   type TripPayload,
   type TripRecord,
@@ -96,6 +100,7 @@ import {
   apiDeleteMediaItem,
   apiDeleteMediaSession,
   apiDeleteMilestone,
+  apiDeleteRetrospective,
   apiDeleteTrip,
   apiDeleteTripStop,
   apiDeltaSync,
@@ -111,6 +116,7 @@ import {
   apiUpdateTripStop,
   apiUpsertFinanceNetWorth,
   apiUpsertHabitLog,
+  apiUpsertRetrospective,
   apiUpsertWeeklyJournal,
 } from '../lib/api';
 import { loadCachedEntities, saveCachedEntities } from '../lib/encrypted-cache';
@@ -228,6 +234,9 @@ export interface DecryptedMediaItem {
 export interface DecryptedMediaSession {
   id: string; mediaItemId: string; periodKey: string; occurredYear: number; version: number; keyVersion: number; payload: MediaSessionPayload;
 }
+export interface DecryptedRetrospective {
+  id: string; periodType: RetrospectivePeriodType; periodKey: string; occurredYear: number; version: number; keyVersion: number; payload: RetrospectivePayload;
+}
 
 export type SyncState = 'idle' | 'syncing' | 'synced' | 'offline';
 
@@ -288,6 +297,7 @@ interface DataContextValue {
   tripStops: DecryptedTripStop[];
   mediaItems: DecryptedMediaItem[];
   mediaSessions: DecryptedMediaSession[];
+  retrospectives: DecryptedRetrospective[];
   syncState: SyncState;
   lastSyncedAt: Date | null;
   syncError: string | null;
@@ -410,6 +420,14 @@ interface DataContextValue {
     payload: MediaSessionPayload;
   }) => Promise<void>;
   deleteMediaSession: (session: DecryptedMediaSession) => Promise<void>;
+  saveRetrospective: (input: {
+    id?: string;
+    expectedVersion?: number;
+    periodType: RetrospectivePeriodType;
+    periodKey: string;
+    payload: RetrospectivePayload;
+  }) => Promise<DecryptedRetrospective>;
+  deleteRetrospective: (retro: DecryptedRetrospective) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -435,6 +453,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [tripStops, setTripStops] = useState<DecryptedTripStop[]>([]);
   const [mediaItems, setMediaItems] = useState<DecryptedMediaItem[]>([]);
   const [mediaSessions, setMediaSessions] = useState<DecryptedMediaSession[]>([]);
+  const [retrospectives, setRetrospectives] = useState<DecryptedRetrospective[]>([]);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -457,6 +476,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     tripStops: new Map<string, DecryptedTripStop>(),
     mediaItems: new Map<string, DecryptedMediaItem>(),
     mediaSessions: new Map<string, DecryptedMediaSession>(),
+    retrospectives: new Map<string, DecryptedRetrospective>(),
   });
   const cursorRef = useRef<string>('0');
   const syncingRef = useRef(false);
@@ -546,6 +566,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         b.periodKey.localeCompare(a.periodKey),
       ),
     );
+    setRetrospectives(
+      Array.from(m.retrospectives.values()).sort((a, b) =>
+        b.periodKey.localeCompare(a.periodKey),
+      ),
+    );
   }, []);
 
   const applyChanges = useCallback(
@@ -623,6 +648,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         key, userId, 'media_sessions', (changes.media_sessions ?? []) as MediaSessionRecord[], m.mediaSessions,
         ({ row, raw }) => ({ id: row.id, mediaItemId: row.mediaItemId, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: mediaSessionPayloadSchema.parse(raw) }),
       );
+      await applyEncryptedBatch<RetrospectiveRecord, DecryptedRetrospective>(
+        key, userId, 'retrospectives', (changes.retrospectives ?? []) as RetrospectiveRecord[], m.retrospectives,
+        ({ row, raw }) => ({ id: row.id, periodType: row.periodType, periodKey: row.periodKey, occurredYear: row.occurredYear, version: row.version, keyVersion: row.keyVersion, payload: retrospectivePayloadSchema.parse(raw) }),
+      );
     },
     [],
   );
@@ -680,6 +709,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         tripStops: new Map(),
         mediaItems: new Map(),
         mediaSessions: new Map(),
+        retrospectives: new Map(),
       };
       cursorRef.current = '0';
       flushState();
@@ -1118,11 +1148,42 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await persistSingle('media_sessions', tombstone);
   }, [persistSingle]);
 
+  const saveRetrospective = useCallback<DataContextValue['saveRetrospective']>(async (input) => {
+    if (!me || !vmkKey) throw new Error('Vault is locked');
+    const payload = retrospectivePayloadSchema.parse(input.payload);
+    const id = input.id ?? crypto.randomUUID();
+    const encryptedPayload = await encryptJson(vmkKey, payload, recordAad(me.userId, 'retrospectives', id, keyVersion));
+    const saved = await apiUpsertRetrospective(input.periodType, input.periodKey, {
+      id,
+      keyVersion,
+      ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),
+      encryptedPayload,
+    });
+    const next: DecryptedRetrospective = {
+      id: saved.id,
+      periodType: saved.periodType,
+      periodKey: saved.periodKey,
+      occurredYear: saved.occurredYear,
+      version: saved.version,
+      keyVersion: saved.keyVersion,
+      payload,
+    };
+    mapsRef.current.retrospectives.set(next.id, next);
+    await persistSingle('retrospectives', saved);
+    return next;
+  }, [me, vmkKey, keyVersion, persistSingle]);
+
+  const deleteRetrospective = useCallback(async (retro: DecryptedRetrospective) => {
+    const tombstone = await apiDeleteRetrospective(retro.id, retro.version);
+    mapsRef.current.retrospectives.delete(retro.id);
+    await persistSingle('retrospectives', tombstone);
+  }, [persistSingle]);
+
   const value = useMemo<DataContextValue>(
     () => ({
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
-      trips, tripStops, mediaItems, mediaSessions,
+      trips, tripStops, mediaItems, mediaSessions, retrospectives,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
@@ -1134,11 +1195,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
       saveTrip, deleteTrip, saveTripStop, deleteTripStop, reorderTripStops,
       saveMediaItem, deleteMediaItem, addMediaSession, deleteMediaSession,
+      saveRetrospective, deleteRetrospective,
     }),
     [
       eras, milestones, journalEntries, goals, goalCheckIns, habits, habitLogs, healthRecords,
       financeAccounts, financeCategories, financeTransactions, financeBudgets, financeNetWorth,
-      trips, tripStops, mediaItems, mediaSessions,
+      trips, tripStops, mediaItems, mediaSessions, retrospectives,
       syncState, lastSyncedAt, syncError, syncNow,
       saveEra, deleteEra, saveMilestone, deleteMilestone,
       saveWeeklyJournal, deleteJournalEntry,
@@ -1150,6 +1212,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       createFinanceBudget, deleteFinanceBudget, upsertFinanceNetWorth, deleteFinanceNetWorth,
       saveTrip, deleteTrip, saveTripStop, deleteTripStop, reorderTripStops,
       saveMediaItem, deleteMediaItem, addMediaSession, deleteMediaSession,
+      saveRetrospective, deleteRetrospective,
     ],
   );
 

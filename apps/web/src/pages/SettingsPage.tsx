@@ -7,6 +7,7 @@ import {
   type UnitSystem,
 } from '@life-tracker/contracts';
 import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
+import { BackupExportPanel } from '../components/BackupExportPanel';
 import { CurrencySelect } from '../components/CurrencySelect';
 import { PasswordInput } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
@@ -340,6 +341,8 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+
+      <BackupExportPanel />
     </div>
   );
 }
